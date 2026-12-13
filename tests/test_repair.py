@@ -211,3 +211,16 @@ def test_a_quote_carrying_its_line_number_is_still_found_when_the_line_is_wrong(
     ev = _citation(ctx, shift=1, quote=f"{right.line_start + 1} | {right.quote}")
     hint = repair_hint(ctx, ev, "quote does not appear within the cited lines")
     assert f"at line(s) {right.line_start}" in hint
+
+
+def test_a_quote_with_fewer_backslashes_than_the_log_is_told_so(monkeypatch):
+    """poetry__35343948952 on 2026-12-13: the log line holds `\\\\"3.6\\\\"`
+    (pytest's repr), the quote one backslash fewer. The hint said the quote
+    carried escapes the log does not contain, which pushed the wrong way."""
+    ctx = TriageContext(FIXTURE)
+    monkeypatch.setattr(ctx, "raw_log", lambda path: "filler\nE  assert 'a = \\\\\"3.6\\\\\"' in x")
+    ev = Evidence(job_name="j", log_path="j.txt", line_start=2, line_end=2,
+                  quote="E  assert 'a = \\\"3.6\\\"' in x", why="w")
+    hint = repair_hint(ctx, ev, "quote does not appear within the cited lines")
+    assert "fewer" in hint
+    assert "does not contain" not in hint

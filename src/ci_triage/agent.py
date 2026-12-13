@@ -452,6 +452,12 @@ def repair_hint(ctx: TriageContext, ev: Evidence, reason: str) -> str:
             f"{where}: the quoted lines are not consecutive lines of the log at those numbers. "
             "Cite one line, or a range whose lines appear exactly in that order."
         )
+    cited = " ".join(lines[ev.line_start - 1 : ev.line_end])
+    if "\\" in quote and cited.count("\\") > quote.count("\\"):
+        return (
+            f"{where}: the log has backslashes there, and the quote has fewer of them. "
+            "Copy every backslash the excerpt shows; in the JSON answer each one is written \\\\."
+        )
     if '\\"' in ev.quote or "\\\\" in ev.quote:
         return (
             f"{where}: the quote carries backslash escapes the log does not contain. "
