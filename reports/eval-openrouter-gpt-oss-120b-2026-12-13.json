@@ -1,0 +1,2106 @@
+{
+  "model": "openrouter:openai/gpt-oss-120b",
+  "max_lines": 300,
+  "versions": {
+    "prompt": "d8f098c42356",
+    "code": "63b17baacf6b"
+  },
+  "started_at": "2026-12-13T19:55:42.729758+00:00",
+  "seconds": 2069.2,
+  "stopped_early": null,
+  "fixtures": 43,
+  "answered": 42,
+  "oversized": [],
+  "citations": {
+    "cited": 83,
+    "verified": 78,
+    "rate": 0.9397590361445783,
+    "first_try": [
+      68,
+      81
+    ],
+    "repaired": [
+      "black__34987498453",
+      "core__35499654396",
+      "fastapi__35503211274",
+      "langchain__34503536672",
+      "poetry__35343948952",
+      "polars__35498835979",
+      "prefect__33784333154",
+      "scikit-learn__35425065902",
+      "sweep__30005314760",
+      "uv__35372848757"
+    ],
+    "sound_verdicts": 39,
+    "sound_verdict_rate": 0.9285714285714286,
+    "faults": {
+      "quote not in the cited lines": 5
+    }
+  },
+  "categories": {
+    "labelled": 3,
+    "correct": 3,
+    "accuracy": 1.0,
+    "per_class": {
+      "infra": {
+        "labelled": 1,
+        "correct": 1
+      },
+      "regression": {
+        "labelled": 2,
+        "correct": 2
+      }
+    },
+    "confusion": {},
+    "abstentions": 0
+  },
+  "routing": {
+    "auto_post": 14,
+    "human_review": 28,
+    "unsound_auto_posts": [
+      "langchain__34503536672"
+    ],
+    "wrong_auto_posts": [],
+    "threshold_sweep": [
+      {
+        "threshold": 0.5,
+        "auto_posted": 14,
+        "correct": 0,
+        "unsound": 1
+      },
+      {
+        "threshold": 0.6,
+        "auto_posted": 14,
+        "correct": 0,
+        "unsound": 1
+      },
+      {
+        "threshold": 0.7,
+        "auto_posted": 14,
+        "correct": 0,
+        "unsound": 1
+      },
+      {
+        "threshold": 0.8,
+        "auto_posted": 12,
+        "correct": 0,
+        "unsound": 1
+      },
+      {
+        "threshold": 0.9,
+        "auto_posted": 9,
+        "correct": 0,
+        "unsound": 1
+      },
+      {
+        "threshold": 0.95,
+        "auto_posted": 6,
+        "correct": 0,
+        "unsound": 1
+      }
+    ]
+  },
+  "cost": {
+    "tokens": 1177122,
+    "tokens_spent": 1177122,
+    "burned": 70478,
+    "requests": 213
+  },
+  "scores": [
+    {
+      "fixture": "airflow__32529760720",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 9154,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 16.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "The test `test_mutation_hook_safe_session_reuse_routes_mapped_tis_under_prohibit_commit` fails with an AssertionError in multiple core DB test jobs, indicating a code regression introduced by the PR.",
+        "reasoning": "All failing jobs (SQLite, LowestDeps, and MySQL) report the same AssertionError for the same unit test. The failure occurs during the test's assertion that a list of queues equals `[\"high_queue\", \"high_queue\", \"high_queue\"]`, but the actual result contains `\"default\"` entries. This deterministic, reproducible test failure across different backend configurations points to a regression in the repository's code rather than an infra or dependency issue.",
+        "evidence": [
+          {
+            "job_name": "Sqlite tests: core / DB-core:Sqlite:3.10:Core...Serialization",
+            "log_path": "25_Sqlite tests core _ DB-coreSqlite3.10Core...Serialization.txt",
+            "line_start": 4874,
+            "line_end": 4875,
+            "quote": "    assert queues == [\"high_queue\", \"high_queue\", \"high_queue\"]\nE   AssertionError: assert equals failed",
+            "why": "Shows the assertion failing, proving the test broke."
+          },
+          {
+            "job_name": "Low dep tests:core / core:LowestDeps:14:3.10:Core...Serialization",
+            "log_path": "14_Low dep testscore _ coreLowestDeps143.10Core...Serialization.txt",
+            "line_start": 4197,
+            "line_end": 4198,
+            "quote": "    assert queues == [\"high_queue\", \"high_queue\", \"high_queue\"]\nE   AssertionError: assert equals failed",
+            "why": "Demonstrates the same deterministic failure in a different job, confirming the regression."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "black__34987498448",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "auto_post",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7186,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 28.2,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "The compare/assert-no-changes job detected style differences and exited with error, causing the workflow to fail.",
+        "reasoning": "The job is designed to assert that the PR introduces no changes to the stable code style. The logs show it found differences (\"Differences found.\") and then printed a warning and exited with a non\u2011zero status (\"Process completed with exit code 1\"). This deterministic failure is due to the PR's modifications, not an infrastructure issue, external dependency change, or flaky behavior, so it is classified as a regression.",
+        "evidence": [
+          {
+            "job_name": "compare / assert-no-changes",
+            "log_path": "1_compare _ assert-no-changes.txt",
+            "line_start": 552,
+            "line_end": 552,
+            "quote": "Differences found.",
+            "why": "The comparison step reported changes, violating the job's zero\u2011change requirement."
+          },
+          {
+            "job_name": "compare / assert-no-changes",
+            "log_path": "1_compare _ assert-no-changes.txt",
+            "line_start": 553,
+            "line_end": 553,
+            "quote": "Please verify you didn't change the stable code style unintentionally!",
+            "why": "The job prints this warning when style differences are detected."
+          },
+          {
+            "job_name": "compare / assert-no-changes",
+            "log_path": "1_compare _ assert-no-changes.txt",
+            "line_start": 554,
+            "line_end": 554,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "The script exits with a non\u2011zero code, causing the CI job to fail."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "black__34987498453",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.97,
+      "route": "auto_post",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        0,
+        1
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 46460,
+      "burned": 0,
+      "requests": 7,
+      "cached": false,
+      "seconds": 58.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.97,
+        "summary": "BlackTestCase.test_expression_diff fails because Black exits with code 123 instead of 0, causing an assertion error in the unit test.",
+        "reasoning": "The test asserts that the Black command exits with a zero status code, but the observed exit code is 123, leading to an AssertionError and a deterministic test failure. No evidence of infrastructure or external dependency problems is present, and this failure is reproducible across the matrix, indicating a regression in the repository's code.",
+        "evidence": [
+          {
+            "job_name": "test (3.15, windows-11-arm)",
+            "log_path": "2_test (3.15, windows-11-arm).txt",
+            "line_start": 1378,
+            "line_end": 1379,
+            "quote": " >           self.assertEqual(result.exit_code, 0)\n E           AssertionError: 123 != 0",
+            "why": "The test expects exit_code == 0 but the actual exit_code is 123, causing an AssertionError and test failure."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "black__34987498587",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 11286,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 13.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "The changelog verification step failed because CHANGES.md does not contain the required entry for PR #5407, causing the job to exit with error.",
+        "reasoning": "The job 'check' runs a grep for the literal pattern \"(#5407)\" in CHANGES.md. The script prints a message asking the contributor to add a change line for that PR number and then exits with a non-zero status. The log shows this exact message and the subsequent error status, indicating the failure is due to a missing changelog entry, which is a repository policy enforced by its own CI scripts. This is a deterministic failure caused by the repository's source (the missing changelog entry) rather than an external service or flaky condition, thus it is classified as a regression.",
+        "evidence": [
+          {
+            "job_name": "check",
+            "log_path": "0_check.txt",
+            "line_start": 168,
+            "line_end": 168,
+            "quote": "Please add '(#5407)' change line to CHANGES.md (or if appropriate, ask a maintainer to add the 'ci: skip news' label)",
+            "why": "Shows that the job failed because the required changelog entry for the PR was not found."
+          },
+          {
+            "job_name": "check",
+            "log_path": "0_check.txt",
+            "line_start": 169,
+            "line_end": 169,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "Indicates the grep step caused the job to exit with a failure."
+          }
+        ],
+        "suggested_fix": "Add a line to CHANGES.md that references the PR number, e.g., \"- description of change (#5407)\", or apply the 'ci: skip news' label if a changelog entry is not needed."
+      }
+    },
+    {
+      "fixture": "core__35489352701",
+      "label": null,
+      "predicted": null,
+      "correct": null,
+      "confidence": null,
+      "route": null,
+      "cited": 0,
+      "verified": 0,
+      "first_try": [
+        0,
+        0
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 70478,
+      "burned": 70478,
+      "requests": 7,
+      "cached": false,
+      "seconds": 302.6,
+      "error": "UnexpectedModelBehavior: Exceeded maximum output retries (5)",
+      "verdict": null
+    },
+    {
+      "fixture": "core__35499654396",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 1,
+      "first_try": [
+        0,
+        2
+      ],
+      "repairs": 2,
+      "faults": {
+        "quote not in the cited lines": 1
+      },
+      "tokens": 52337,
+      "burned": 0,
+      "requests": 8,
+      "cached": false,
+      "seconds": 100.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Assist pipeline migration tests fail because the new `user_id` field appears in migrated pipeline dictionaries, causing assertion mismatches.",
+        "reasoning": "The logs show that `test_migrating_pipelines` for both cloud TTS and STT components fails with an AssertionError indicating an extra `user_id` entry in the resulting pipeline dict. The recent code diff added a `user_id` attribute to the Pipeline model and includes it in serialization, but the migration tests still expect the previous schema without this field. This deterministic failure across all shards points to a regression in the repository code.",
+        "evidence": [
+          {
+            "job_name": "Run tests Python 3.14.5 (4)",
+            "log_path": "5_Run tests Python 3.14.5 (4).txt",
+            "line_start": 2778,
+            "line_end": 2778,
+            "quote": "FAILED tests/components/cloud/test_tts.py::test_migrating_pipelines - AssertionError: assert {'conversatio...guage_2', ...} == {'conversatio...guage_2', ...}",
+            "why": "Shows the migration test for cloud TTS fails with an AssertionError."
+          },
+          {
+            "job_name": "Run tests Python 3.14.5 (4)",
+            "log_path": "5_Run tests Python 3.14.5 (4).txt",
+            "line_start": 2819,
+            "line_end": 2819,
+            "quote": "  +     'user_id': None,",
+            "why": "Shows the migrated pipeline dict contains an unexpected 'user_id' key, causing the assertion mismatch."
+          }
+        ],
+        "suggested_fix": "Update the assist pipeline migration tests to expect the new `user_id` field (default None) in the migrated pipeline data, or adjust the migration logic if the field should be omitted."
+      }
+    },
+    {
+      "fixture": "core__35505915015",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 13720,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 23.0,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Check hassfest fails because the xiaomi_weather integration\u2019s quality scale is incomplete (missing required rules), causing a validation error.",
+        "reasoning": "The hassfest step validates integration metadata, including quality scale compliance. The log shows an error for the xiaomi_weather integration: the quality scale tier bronze requires the 'brands' and 'dependency-transparency' rules, both marked as 'todo'. The commit\u2019s diff modifies other fields in the quality_scale.yaml but leaves these required rules incomplete, leading to the validation error. This is a deterministic failure caused by the repository\u2019s own source changes, not an infrastructure, flaky, or external dependency issue.",
+        "evidence": [
+          {
+            "job_name": "Check hassfest",
+            "log_path": "8_Check hassfest.txt",
+            "line_start": 1021,
+            "line_end": 1023,
+            "quote": "* [ERROR] [QUALITY_SCALE] Quality scale tier bronze requires quality scale rules to be met:\n  brands: todo\n  dependency-transparency: todo",
+            "why": "Shows the hassfest check fails due to missing required quality scale rules for the xiaomi_weather integration"
+          }
+        ],
+        "suggested_fix": "Add the missing 'brands' and 'dependency-transparency' rules (or change the tier) in homeassistant/components/xiaomi_weather/quality_scale.yaml so that all bronze-tier requirements are satisfied."
+      }
+    },
+    {
+      "fixture": "fastapi__35503211274",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        1,
+        2
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 41495,
+      "burned": 0,
+      "requests": 8,
+      "cached": false,
+      "seconds": 65.5,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "Coverage check fails because total coverage is 99%, below the required 100% threshold, causing the coverage-combine job (and downstream test-alls-green) to fail.",
+        "reasoning": "The coverage-combine job ends with the line \"Coverage failure: total of 99 is less than fail-under=100\", showing the coverage target was not met. This job is required to succeed for the overall test workflow, and test-alls-green marks the required job as a failure. The problem originates from the repository's own code not meeting the coverage requirement, which classifies it as a regression.",
+        "evidence": [
+          {
+            "job_name": "coverage-combine",
+            "log_path": "1_coverage-combine.txt",
+            "line_start": 2834,
+            "line_end": 2834,
+            "quote": "Coverage failure: total of 99 is less than fail-under=100",
+            "why": "Indicates the overall test coverage is 99% and does not meet the configured fail-under=100% threshold, causing the job to exit with an error."
+          },
+          {
+            "job_name": "test-alls-green",
+            "log_path": "0_test-alls-green.txt",
+            "line_start": 1327,
+            "line_end": 1327,
+            "quote": "\u274c coverage-combine \u2192 \ud83d\udd34 failure [required to succeed or be skipped]",
+            "why": "Shows that the overall workflow fails because the required coverage-combine job did not succeed."
+          }
+        ],
+        "suggested_fix": "Add or adjust tests to increase coverage of the uncovered line(s) in fastapi/dependencies/utils.py (line 528) so that total coverage reaches the required 100%."
+      }
+    },
+    {
+      "fixture": "fastapi__35503211282",
+      "label": null,
+      "predicted": "dependency",
+      "correct": null,
+      "confidence": 0.88,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 31708,
+      "burned": 0,
+      "requests": 6,
+      "cached": false,
+      "seconds": 35.0,
+      "error": null,
+      "verdict": {
+        "category": "dependency",
+        "confidence": 0.88,
+        "summary": "The test suite fails with hundreds of DeprecationWarnings from anyio's BlockingPortal alias, indicating an external dependency change broke the code.",
+        "reasoning": "The logs show that the entire test run aborts due to DeprecationWarnings raised by anyio when starlette imports its BlockingPortal alias. These warnings are treated as errors, causing 894 test errors. The repository code itself hasn't changed in the relevant area (the diff only trims a Unicode BOM in a test file), and the same failure pattern appears across many recent runs (100% failure rate). This pattern points to a breaking change in the anyio package\u2014a dependency that is not pinned\u2014making this a dependency regression rather than a code regression, infra issue, or flaky test.",
+        "evidence": [
+          {
+            "job_name": "test-redistribute",
+            "log_path": "1_test-redistribute.txt",
+            "line_start": 4209,
+            "line_end": 4209,
+            "quote": "E   DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.",
+            "why": "Shows that the failures are DeprecationWarnings originated from the anyio package."
+          },
+          {
+            "job_name": "test-redistribute",
+            "log_path": "1_test-redistribute.txt",
+            "line_start": 17749,
+            "line_end": 17749,
+            "quote": "ERROR tests/test_union_body_discriminator_annotated.py - DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.",
+            "why": "Demonstrates that many tests fail for the same anyio DeprecationWarning, confirming a widespread dependency issue."
+          }
+        ],
+        "suggested_fix": "Pin the anyio dependency to a version prior to the deprecation (e.g., anyio<4) or update the code to avoid using the deprecated BlockingPortal alias."
+      }
+    },
+    {
+      "fixture": "fastapi__35503857223",
+      "label": null,
+      "predicted": "dependency",
+      "correct": null,
+      "confidence": 0.82,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 19935,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 28.5,
+      "error": null,
+      "verdict": {
+        "category": "dependency",
+        "confidence": 0.82,
+        "summary": "Test collection fails because anyio emits a DeprecationWarning that pytest treats as an error, indicating a break caused by an external package change.",
+        "reasoning": "The logs show a DeprecationWarning from anyio (`anyio.abc.BlockingPortal`) being reported as an error (prefixed with `E`) during import of `starlette.testclient`, which is used by many FastAPI tests. This warning is not a code bug in FastAPI itself but a change in anyio\u2019s API that now flags the alias as deprecated. The repository\u2019s source code has not changed in a way that would cause this warning, and recent run history shows the same failure across many commits, pointing to an external dependency update rather than a regression in the repo. Therefore the failure is classified as a dependency issue.\n\nTo resolve, the project should pin anyio to a version before the deprecation (e.g., `<4.0`) or update test configuration to ignore this warning, or adapt the code to the new anyio API.",
+        "evidence": [
+          {
+            "job_name": "test-redistribute",
+            "log_path": "1_test-redistribute.txt",
+            "line_start": 4223,
+            "line_end": 4223,
+            "quote": "E   DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.",
+            "why": "Shows that a DeprecationWarning from anyio is emitted as a test error, causing test collection to fail."
+          }
+        ],
+        "suggested_fix": "Pin anyio to a version below 4.0 in the project's dependencies (e.g., `anyio<4`) or adjust pytest settings to ignore DeprecationWarnings from anyio, and update any code that relies on the deprecated alias."
+      }
+    },
+    {
+      "fixture": "httpx__35071320524",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 20552,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 31.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "The build step fails because `twine check` rejects the generated wheel as having invalid distribution metadata version '2.5'.",
+        "reasoning": "The log shows that after building the wheel, `twine check` reports an `InvalidDistribution` error indicating that metadata version '2.5' is not a valid metadata version. This deterministic packaging error causes the job to exit with code 1, leading to the overall workflow failure. The error originates from the repository's packaging configuration or code, not from the CI environment or external services, so it is a regression.\n\nThe linting jobs also abort with a generic \"operation was canceled\" after the packaging failure, but the root cause is the packaging metadata error.",
+        "evidence": [
+          {
+            "job_name": "Python 3.10",
+            "log_path": "4_Python 3.10.txt",
+            "line_start": 517,
+            "line_end": 518,
+            "quote": "Checking dist/httpx-0.28.1-py3-none-any.whl: ERROR    InvalidDistribution: Invalid distribution metadata: '2.5' is not a\n         valid metadata version",
+            "why": "Twine detects an invalid distribution metadata version '2.5', causing the build step to fail with exit code 1."
+          }
+        ],
+        "suggested_fix": "Inspect the project's packaging configuration (e.g., pyproject.toml, hatch metadata) and correct any `metadata-version` setting; ensure it uses a supported version such as '2.1' or let the build tool generate it automatically."
+      }
+    },
+    {
+      "fixture": "langchain__34329491939",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 6092,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 6.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "The `verify files are identical` job failed because CLAUDE.md and AGENTS.md differ, causing the script to exit with error.",
+        "reasoning": "The job script checks that CLAUDE.md and AGENTS.md have identical content. The log shows a clear error message indicating they are out of sync, followed by a diff showing differing lines. This deterministic mismatch in repository files is a source code issue, classifying the failure as a regression. There is no evidence of environment problems, flaky behavior, or external dependency changes.",
+        "evidence": [
+          {
+            "job_name": "verify files are identical",
+            "log_path": "0_verify files are identical.txt",
+            "line_start": 143,
+            "line_end": 148,
+            "quote": "\u274c CLAUDE.md and AGENTS.md are out of sync!\n\nThese files must contain identical content.\nDifferences:\n\n378c378,383",
+            "why": "Shows that the script detected differences between CLAUDE.md and AGENTS.md and exited with an error, proving the failure is due to mismatched repository files."
+          }
+        ],
+        "suggested_fix": "Update CLAUDE.md and AGENTS.md so that their contents are identical, or adjust the sync check if intentional differences are required."
+      }
+    },
+    {
+      "fixture": "langchain__34503536672",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "auto_post",
+      "cited": 3,
+      "verified": 0,
+      "first_try": [
+        0,
+        2
+      ],
+      "repairs": 2,
+      "faults": {
+        "quote not in the cited lines": 3
+      },
+      "tokens": 67164,
+      "burned": 0,
+      "requests": 9,
+      "cached": false,
+      "seconds": 100.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Core unit test `test_runnable_gen_context_config` fails: it asserts two tracer runs but only one is recorded, raising an AssertionError, with a preceding warning indicating `FakeTracer` raised a `ValueError('generator already executing')`.",
+        "reasoning": "The deterministic failure occurs in a repository unit test, showing that the code under test (tracing of generator runnables) does not behave as expected. The test expects two tracer runs but the log shows only one, causing an AssertionError. A warning about a `ValueError` in `FakeTracer.on_chain_end` suggests the error prevents the second trace entry. This points to a regression in the repository's code rather than an infra issue or flaky behavior.",
+        "evidence": [
+          {
+            "job_name": "test (libs/core, 3.12)",
+            "log_path": "134_test (libs_core, 3.12) _ Python 3.12.txt",
+            "line_start": 505,
+            "line_end": 505,
+            "quote": "505 | >       assert len(tracer.runs) == 2",
+            "why": "The test explicitly expects two tracer runs to have been recorded."
+          },
+          {
+            "job_name": "test (libs/core, 3.12)",
+            "log_path": "134_test (libs_core, 3.12) _ Python 3.12.txt",
+            "line_start": 506,
+            "line_end": 506,
+            "quote": "506 | E       AssertionError: assert 1 == 2",
+            "why": "The assertion fails because only one tracer run was recorded, confirming the test failure."
+          },
+          {
+            "job_name": "test (libs/core, 3.12)",
+            "log_path": "134_test (libs_core, 3.12) _ Python 3.12.txt",
+            "line_start": 520,
+            "line_end": 520,
+            "quote": "520 | WARNING  langchain_core.callbacks.manager:manager.py:341 Error in FakeTracer.on_chain_end callback: ValueError('generator already executing')",
+            "why": "The warning shows a ValueError raised in the tracer callback, likely preventing the second trace entry from being logged."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "langchain__34531198857",
+      "label": null,
+      "predicted": "infra",
+      "correct": null,
+      "confidence": 0.92,
+      "route": "auto_post",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 8382,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 11.6,
+      "error": null,
+      "verdict": {
+        "category": "infra",
+        "confidence": 0.92,
+        "summary": "The CI job fails when the `get_min_versions.py` script tries to contact PyPI, getting a ConnectionResetError; this network outage points to an infrastructure issue rather than a code regression.",
+        "reasoning": "In the \"Detect Changes & Set Matrix\" job, the script fetching minimum dependency versions from PyPI raises a `ConnectionResetError` and a `requests.exceptions.ConnectionError`, indicating the runner could not reach the external PyPI service. This is a CI environment/network problem (registry outage), not a code bug. The subsequent \"\u2705 CI Success\" job fails with exit code 1 because it depends on the earlier step, propagating the same failure. No compile errors or test failures are present, and the issue originates from external connectivity, fitting the infra category.",
+        "evidence": [
+          {
+            "job_name": "Detect Changes & Set Matrix",
+            "log_path": "7_Detect Changes & Set Matrix.txt",
+            "line_start": 242,
+            "line_end": 242,
+            "quote": "ConnectionResetError: [Errno 104] Connection reset by peer",
+            "why": "Shows the job failed due to a network connection reset while contacting PyPI."
+          },
+          {
+            "job_name": "Detect Changes & Set Matrix",
+            "log_path": "7_Detect Changes & Set Matrix.txt",
+            "line_start": 332,
+            "line_end": 332,
+            "quote": "requests.exceptions.ConnectionError: ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))",
+            "why": "Confirms the step failed due to a connection error to an external service (PyPI)."
+          },
+          {
+            "job_name": "\u2705 CI Success",
+            "log_path": "0_\u2705 CI Success.txt",
+            "line_start": 88,
+            "line_end": 88,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "The CI Success job exits with an error because the preceding matrix detection step failed, propagating the infrastructure issue."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "pandas__35489338041",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.87,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 12827,
+      "burned": 0,
+      "requests": 3,
+      "cached": false,
+      "seconds": 14.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.87,
+        "summary": "Windows Python test job fails due to RuntimeWarning in pandas Timedelta multiplication, causing test failures.",
+        "reasoning": "The logs show the test `test_td_mul_ndarray_subclass` raising a RuntimeWarning `invalid value encountered in multiply`, which is treated as a failure. This is a deterministic failure of repository test code, indicating the repository's code is broken rather than an environment or flaky issue. No history of passing runs for this commit is present, and the failure is consistent across all Windows Python jobs, pointing to a regression introduced in the repository.",
+        "evidence": [
+          {
+            "job_name": "python-dev (windows-2025)",
+            "log_path": "32_python-dev (windows-2025).txt",
+            "line_start": 1747,
+            "line_end": 1749,
+            "quote": ">       expected = values * td.to_timedelta64()\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       RuntimeWarning: invalid value encountered in multiply",
+            "why": "Shows the specific line where the RuntimeWarning is raised, causing the test to fail."
+          },
+          {
+            "job_name": "python-dev (windows-2025)",
+            "log_path": "32_python-dev (windows-2025).txt",
+            "line_start": 1803,
+            "line_end": 1804,
+            "quote": "FAILED pandas/tests/scalar/timedelta/test_arithmetic.py::test_td_mul_ndarray_subclass[f4] - RuntimeWarning: invalid value encountered in multiply\nFAILED pandas/tests/scalar/timedelta/test_arithmetic.py::test_td_mul_ndarray_subclass[f8] - RuntimeWarning: invalid value encountered in multiply",
+            "why": "The short test summary confirms that the two parametrized test cases fail due to the RuntimeWarning."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "pandas__35496694897",
+      "label": null,
+      "predicted": "infra",
+      "correct": null,
+      "confidence": 0.86,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7797,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 15.1,
+      "error": null,
+      "verdict": {
+        "category": "infra",
+        "confidence": 0.86,
+        "summary": "The CI job failed during checkout because the PR merge ref could not be fetched, indicating a workflow or environment issue.",
+        "reasoning": "The log shows the checkout step attempting to fetch `refs/pull/69122/merge` from the origin remote, which fails with \"fatal: couldn't find remote ref\". This aborts the job before any code is built or tests run, so the failure is not due to repository source code. The problem lies in the CI configuration (the custom git fetch for the merge ref) or the CI environment's ability to access that ref. Because the failure is deterministic and occurs across multiple matrix jobs, it is classified as an infrastructure issue rather than flaky, regression, or a dependency problem.",
+        "evidence": [
+          {
+            "job_name": "Linux-32-bit",
+            "log_path": "35_Linux-32-bit.txt",
+            "line_start": 196,
+            "line_end": 197,
+            "quote": "fatal: couldn't find remote ref refs/pull/69122/merge",
+            "why": "The git fetch for the PR merge reference failed, preventing repository checkout."
+          },
+          {
+            "job_name": "Linux-32-bit",
+            "log_path": "35_Linux-32-bit.txt",
+            "line_start": 198,
+            "line_end": 198,
+            "quote": "##[error]Process completed with exit code 128.",
+            "why": "The step exited with a non\u2011zero code due to the checkout failure."
+          }
+        ],
+        "suggested_fix": "Modify the workflow to use actions/checkout@v3 with the PR head SHA (e.g., `ref: ${{ github.event.pull_request.head.sha }}`) or re\u2011enable merge refs in the repository settings, avoiding reliance on `refs/pull/<id>/merge` which is missing."
+      }
+    },
+    {
+      "fixture": "pandas__35499323117",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.95,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 49663,
+      "burned": 0,
+      "requests": 9,
+      "cached": false,
+      "seconds": 44.9,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.95,
+        "summary": "The documentation build failed because Sphinx emitted 12 warnings, which are configured to be treated as errors, causing the job to exit with a non-zero status.",
+        "reasoning": "The logs show that the doc build finished with problems: 12 warnings (with warnings treated as errors) and then the process exited with code 1. This deterministic failure indicates a problem introduced by the repository's own changes (documentation source or related code) rather than an external dependency, flaky behavior, or CI infra issue. Hence it is classified as a regression.",
+        "evidence": [
+          {
+            "job_name": "Doc Build and Upload",
+            "log_path": "0_Doc Build and Upload.txt",
+            "line_start": 2313,
+            "line_end": 2313,
+            "quote": "build finished with problems, 12 warnings (with warnings treated as errors).",
+            "why": "Shows that the doc build produced warnings that are treated as errors, causing a failure."
+          },
+          {
+            "job_name": "Doc Build and Upload",
+            "log_path": "0_Doc Build and Upload.txt",
+            "line_start": 2314,
+            "line_end": 2314,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "Indicates the job terminated with a non-zero exit code due to the warnings."
+          }
+        ],
+        "suggested_fix": "Fix the documentation warnings (e.g., resolve broken references, syntax issues, or other Sphinx warnings) so that the build completes without warnings, or adjust the CI configuration to not treat warnings as errors if appropriate."
+      }
+    },
+    {
+      "fixture": "poetry__35343948952",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 0,
+      "first_try": [
+        0,
+        1
+      ],
+      "repairs": 2,
+      "faults": {
+        "quote not in the cited lines": 1
+      },
+      "tokens": 53605,
+      "burned": 0,
+      "requests": 7,
+      "cached": false,
+      "seconds": 101.1,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Poetry-plugin-export tests fail because the generated `pylock.toml` does not contain the expected `marker = ...` line, causing an AssertionError.",
+        "reasoning": "The test `test_exporter_pylock_toml.py` asserts that a marker line (e.g., `marker = \"python_version >= \\\"3.6\\\"\"`) should be present in the exported `pylock.toml`. The assertion fails on all platforms, showing the exporter no longer emits dependency markers. This deterministic, cross\u2011platform failure indicates a regression in the repository's code rather than an infrastructure or dependency issue.",
+        "evidence": [
+          {
+            "job_name": "Windows (Python 3.10) / pytest (poetry-plugin-export)",
+            "log_path": "39_Windows (Python 3.10) _ pytest (poetry-plugin-export).txt",
+            "line_start": 917,
+            "line_end": 917,
+            "quote": "E               assert 'marker = \"python_version >= \\\"3.6\\\"\"' in ['lock-version = \"1.0\"', 'created-by = \"poetry-plugin-export\"', '', '[[packages]]', 'name = \"foo\"', 'version = \"1.0\"', ...]",
+            "why": "The test expects a marker line in the generated file, but the line is missing, leading to an AssertionError and indicating the exporter is broken."
+          }
+        ],
+        "suggested_fix": "Update the poetry-plugin-export logic to include dependency markers such as `python_version >= \"3.6\"` in the generated `pylock.toml`, or adjust the test if the new behavior is intentional."
+      }
+    },
+    {
+      "fixture": "poetry__35364542297",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 14193,
+      "burned": 0,
+      "requests": 3,
+      "cached": false,
+      "seconds": 19.5,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "The PR changes `show._required_locked_packages` to return an `int` on lock\u2011file errors, breaking its return type contract and causing mypy and pytest failures.",
+        "reasoning": "The mypy log reports an incompatible return type (got `int`, expected `set[Package]`) in `show.py`. The pytest log shows a `TypeError` when the code tries to iterate over the returned `int`. The diff confirms that a new `return 1` was added in the exception handler of this function, which violates the expected return type and leads to both static type checking and runtime failures. This is a code regression introduced by the commit.\n\nTo fix, the function should not return an `int`; instead it should raise an appropriate exception or handle the error without breaking the return contract, ensuring the function always returns `set[Package]` or propagates the error correctly.",
+        "evidence": [
+          {
+            "job_name": "Windows (Python 3.11) / mypy",
+            "log_path": "41_Windows (Python 3.11) _ mypy.txt",
+            "line_start": 473,
+            "line_end": 473,
+            "quote": "src\\poetry\\console\\commands\\show.py:298: error: Incompatible return value type (got \"int\", expected \"set[Package]\")  [return-value]",
+            "why": "mypy reports a return type mismatch, indicating the function now returns an int instead of the expected set[Package]"
+          },
+          {
+            "job_name": "Windows (Python 3.11) / pytest",
+            "log_path": "45_Windows (Python 3.11) _ pytest.txt",
+            "line_start": 7211,
+            "line_end": 7211,
+            "quote": "E           TypeError: argument of type 'int' is not iterable",
+            "why": "pytest raised a TypeError because the code attempted to iterate over an int returned from show._required_locked_packages"
+          }
+        ],
+        "suggested_fix": "Remove the `return 1` in the `except SolverProblemError` block of `show._required_locked_packages`; instead emit the error message and raise an exception or exit the command, ensuring the function always returns a `set[Package]` as required."
+      }
+    },
+    {
+      "fixture": "poetry__35455975872",
+      "label": null,
+      "predicted": "infra",
+      "correct": null,
+      "confidence": 0.85,
+      "route": "auto_post",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 26258,
+      "burned": 0,
+      "requests": 5,
+      "cached": false,
+      "seconds": 53.2,
+      "error": null,
+      "verdict": {
+        "category": "infra",
+        "confidence": 0.85,
+        "summary": "The run fails because the **Status** job runs the command `false`, which always exits with code\u202f1, causing the job \u2013 and thus the whole workflow \u2013 to be red.",
+        "reasoning": "The log for the Status job shows it executes a step titled `Run false` and immediately reports `Process completed with exit code 1`. This is a deterministic failure stemming from the workflow configuration rather than from the repository's source code or external dependencies. No evidence of flakiness is present (test history shows no passing runs for this commit and all recent runs succeeded). Therefore the failure is best classified as an infrastructure issue: a misconfigured CI job that unconditionally fails.\n\nWhile another job (Windows pytest) also fails a test, the unconditional failure of the Status job is sufficient to make the entire run red and points to a workflow problem rather than a code regression.",
+        "evidence": [
+          {
+            "job_name": "Status",
+            "log_path": "0_Status.txt",
+            "line_start": 33,
+            "line_end": 33,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "The step runs the command `false`, which exits with code 1, causing the job to fail."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "polars__35498835979",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        1,
+        2
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 21000,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 25.2,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "Clippy fails to compile `pyo3-polars` because the code treats `UnknownKind::Float` as a unit variant, but it is a tuple variant.",
+        "reasoning": "The cargo clippy step aborts with error E0532, indicating a pattern-matching mistake: `UnknownKind::Float` is used as a unit variant in a match arm, while its definition includes a field (`TotalOrdWrap<f64>`). This compile-time Rust error is caused by repository code, not by CI infrastructure or external dependencies, thus it is a regression.",
+        "evidence": [
+          {
+            "job_name": "clippy-nightly",
+            "log_path": "4_clippy-nightly.txt",
+            "line_start": 1206,
+            "line_end": 1210,
+            "quote": "error[E0532]: expected unit struct, unit variant or constant, found tuple variant `UnknownKind::Float`\n   --> pyo3-polars/pyo3-polars/src/types.rs:390:51\n   |\n390 |             DataType::Float64 | DataType::Unknown(UnknownKind::Float) => {\n   |                                                   ^^^^^^^^^^^^^^^^^^",
+            "why": "Shows the compilation failure caused by treating `UnknownKind::Float` as a unit variant."
+          },
+          {
+            "job_name": "clippy-nightly",
+            "log_path": "4_clippy-nightly.txt",
+            "line_start": 1217,
+            "line_end": 1219,
+            "quote": "help: use the tuple variant pattern syntax instead\n     |\n390 |             DataType::Float64 | DataType::Unknown(UnknownKind::Float(_)) => {",
+            "why": "The compiler suggests using tuple pattern syntax, confirming the variant requires a field pattern."
+          }
+        ],
+        "suggested_fix": "Update the match arm in `pyo3-polars/src/types.rs` to use `UnknownKind::Float(_)` (or bind the inner value) instead of `UnknownKind::Float`."
+      }
+    },
+    {
+      "fixture": "polars__35499202405",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7387,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 8.7,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Clippy fails because the repo\u2019s code does not compile: a pattern matches a tuple variant `UnknownKind::Float` as if it were a unit variant.",
+        "reasoning": "The clippy-nightly job aborts with a Rust compilation error (E0532) indicating that the match arm `DataType::Unknown(UnknownKind::Float)` is invalid because `UnknownKind::Float` is a tuple variant. The compile error prevents the job from completing, proving the failure is due to a bug in the repository\u2019s source rather than CI infrastructure, external dependencies, or flaky behavior.",
+        "evidence": [
+          {
+            "job_name": "clippy-nightly",
+            "log_path": "0_clippy-nightly.txt",
+            "line_start": 1206,
+            "line_end": 1206,
+            "quote": "error[E0532]: expected unit struct, unit variant or constant, found tuple variant `UnknownKind::Float`",
+            "why": "Shows the compilation error that stopped the clippy run, indicating a source code bug."
+          },
+          {
+            "job_name": "clippy-nightly",
+            "log_path": "0_clippy-nightly.txt",
+            "line_start": 1273,
+            "line_end": 1273,
+            "quote": "error: could not compile `pyo3-polars` (lib) due to 1 previous error",
+            "why": "Confirms that the compilation failure caused the job to exit with error."
+          },
+          {
+            "job_name": "clippy-nightly",
+            "log_path": "0_clippy-nightly.txt",
+            "line_start": 1278,
+            "line_end": 1278,
+            "quote": "##[error]Process completed with exit code 101.",
+            "why": "Indicates the job ended unsuccessfully due to the compile error."
+          }
+        ],
+        "suggested_fix": "Update the match arm to use tuple pattern syntax, e.g. `DataType::Unknown(UnknownKind::Float(_))`, or use the appropriate unit variant as suggested by the compiler."
+      }
+    },
+    {
+      "fixture": "polars__35501439993",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 34478,
+      "burned": 0,
+      "requests": 6,
+      "cached": false,
+      "seconds": 43.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "A pytest-xdist worker crashed during a unit test, causing the test suite to fail, which indicates a runtime error in the repository code.",
+        "reasoning": "The log shows that the xdist worker `gw2` crashed (lines 11479\u201111484) and the test `test_sink_to_file[scan_csv-sink_csv]` is reported as failed due to this crash (line 11487). This kind of worker crash is typical of a bug in the code under test (e.g., a Rust panic or segmentation fault in Polars) rather than a CI configuration or external dependency issue. No evidence of missing permissions, secrets, or external service failures is present, and the crash occurs deterministically in the test path, so it is classified as a regression.",
+        "evidence": [
+          {
+            "job_name": "test-python (ubuntu-latest, 3.14, 100000)",
+            "log_path": "3_test-python (ubuntu-latest, 3.14, 100000).txt",
+            "line_start": 11479,
+            "line_end": 11479,
+            "quote": "worker gw2 crashed and worker restarting disabled",
+            "why": "Shows that the pytest-xdist worker crashed, indicating a runtime failure in the repository code rather than an environment or infra problem."
+          },
+          {
+            "job_name": "test-python (ubuntu-latest, 3.14, 100000)",
+            "log_path": "3_test-python (ubuntu-latest, 3.14, 100000).txt",
+            "line_start": 11487,
+            "line_end": 11487,
+            "quote": "FAILED tests/unit/io/test_sink.py::test_sink_to_file[scan_csv-sink_csv] - worker 'gw2' crashed while running 'tests/unit/io/test_sink.py::test_sink_to_file[scan_csv-sink_csv]'",
+            "why": "Confirms that the test failure was caused by the worker crash, reinforcing that the issue originates from the code under test."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "prefect__33784290671",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.85,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 43724,
+      "burned": 0,
+      "requests": 7,
+      "cached": false,
+      "seconds": 63.7,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.85,
+        "summary": "The smoke test for the built Prefect client fails because the client cannot connect to the server, resulting in an httpx.ConnectError.",
+        "reasoning": "After building the client, the job runs a temporary script that calls `client.read_work_pool(\"smoke-test\")`. This triggers an HTTP request using httpx, which fails with a `ConnectError`, indicating that the client could not reach the Prefect server. The failure is deterministic and stems from the repository's code (e.g., server not started or misconfigured) rather than from external infrastructure, classifying it as a regression.",
+        "evidence": [
+          {
+            "job_name": "Build and run prefect-client",
+            "log_path": "0_Build and run prefect-client.txt",
+            "line_start": 2958,
+            "line_end": 2958,
+            "quote": "    await client.read_work_pool(\"smoke-test\")",
+            "why": "The smoke test script attempts to call the Prefect client, initiating the failing request."
+          },
+          {
+            "job_name": "Build and run prefect-client",
+            "log_path": "0_Build and run prefect-client.txt",
+            "line_start": 2981,
+            "line_end": 2981,
+            "quote": "httpx.ConnectError: All connection attempts failed",
+            "why": "Shows that the client could not connect to the server, causing the job to exit with an error."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "prefect__33784333154",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        0,
+        2
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 43726,
+      "burned": 0,
+      "requests": 6,
+      "cached": false,
+      "seconds": 87.1,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Tests asserting that a serialized ReceivedEvent includes a `url` field now fail with AssertionError/KeyError, indicating the `url` key is missing from the JSON representation.",
+        "reasoning": "Both the server and client test suites report deterministic failures around the `url` field of ReceivedEvent JSON dumps. The server job shows an AssertionError where the left-hand side contains an extra `url` entry, and the diff snippet highlights the missing `url` key. The client job raises a KeyError when accessing `['url']`. These failures appear across multiple matrix jobs, pointing to a code regression where the `url` attribute is no longer emitted by ReceivedEvent serialization.",
+        "evidence": [
+          {
+            "job_name": "Server Tests - python:3.13, postgres:14",
+            "log_path": "69_Server Tests - python3.13, postgres14.txt",
+            "line_start": 3349,
+            "line_end": 3352,
+            "quote": "        'id': '5367d292-aa40-4439-a590-2a5b8d19b8a9',\n        'follows': None,\n        'received': '2021-02-03T04:05:06.000078Z',\n  +     'url': 'http://localhost:52579/events/event/2021-02-03/5367d292-aa40-4439-a590-2a5b8d19b8a9',",
+            "why": "The diff shows the expected `url` entry is absent from the actual JSON output, causing the assertion to fail."
+          },
+          {
+            "job_name": "Server Tests - python:3.13, postgres:14",
+            "log_path": "69_Server Tests - python3.13, postgres14.txt",
+            "line_start": 3254,
+            "line_end": 3258,
+            "quote": "E       AssertionError: assert {'occurred': ...ole-2'}], ...} == {'occurred': ...ole-2'}], ...}\nE\nE         Omitting 8 identical items, use -vv to show\nE         Left contains 1 more item:\nE         {'url': 'http://localhost:52579/events/event/2021-02-03/5367d292-aa40-4439-a590-2a5b8d19b8a9'}",
+            "why": "The test reports an AssertionError indicating that the `url` key is present in the expected dict but missing in the actual dict."
+          },
+          {
+            "job_name": "Client Tests: Modules - python:3.10, postgres:14",
+            "log_path": "62_Client Tests Modules - python3.10, postgres14.txt",
+            "line_start": 3243,
+            "line_end": 3243,
+            "quote": "FAILED tests/events/jinja_filters/test_ui_url.py::test_received_event_url_is_preserved_when_serialized - KeyError: 'url'",
+            "why": "The client test fails with a KeyError when attempting to read the `url` field, confirming the field is missing from the JSON dump."
+          }
+        ],
+        "suggested_fix": "Update the ReceivedEvent model (or its serialization logic) to include the `url` field in its JSON representation, ensuring `model_dump(mode=\"json\")` emits the `url` entry."
+      }
+    },
+    {
+      "fixture": "prefect__33832652720",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.78,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 25865,
+      "burned": 0,
+      "requests": 5,
+      "cached": false,
+      "seconds": 26.2,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.78,
+        "summary": "A single test timed out (waiter.acquire) causing the job to exit with failure.",
+        "reasoning": "The job failed because `TestWorkerChannelCleanupDispatcher.test_multiple_workers_receive_distinct_messages` hit a pytest-timeout after waiting >90\u202fseconds on a lock. This indicates a deterministic failure in the repository's code (likely a deadlock or performance regression) rather than flaky behavior (no evidence of passes on the same commit) or infrastructure issues. The test suite otherwise passes (978 passed). Hence the failure is best categorized as a regression.\n\nEvidence shows the timeout and the test name in the failure summary, confirming the cause.",
+        "evidence": [
+          {
+            "job_name": "Canonical Tests: group 16/18 - python:3.12, postgres:14",
+            "log_path": "1_Canonical Tests group 16_18 - python3.12, postgres14.txt",
+            "line_start": 3528,
+            "line_end": 3528,
+            "quote": "FAILED tests/server/orchestration/api/test_worker_channel_cleanup_dispatcher.py::TestWorkerChannelCleanupDispatcher::test_multiple_workers_receive_distinct_messages - Failed: Timeout (>90.0s) from pytest-timeout.",
+            "why": "Shows the specific test that failed due to a pytest-timeout, which directly caused the job failure."
+          },
+          {
+            "job_name": "Canonical Tests: group 16/18 - python:3.12, postgres:14",
+            "log_path": "1_Canonical Tests group 16_18 - python3.12, postgres14.txt",
+            "line_start": 3302,
+            "line_end": 3303,
+            "quote": ">               waiter.acquire()\nE               Failed: Timeout (>90.0s) from pytest-timeout.",
+            "why": "The test timed out while trying to acquire a lock, indicating a deadlock or performance issue in the code."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "pydantic-ai__35441580741",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.98,
+      "route": "auto_post",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 25510,
+      "burned": 0,
+      "requests": 5,
+      "cached": false,
+      "seconds": 29.2,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.98,
+        "summary": "A repository test (`test_the_banner_asks_the_terminal_itself_how_wide_it_is` in `tests/test_display.py`) failed with an AssertionError, causing the CI job to fail.",
+        "reasoning": "The `test on 3.14 (pydantic-evals)` job log contains a failure summary that lists an AssertionError in a repository test. This deterministic test failure indicates a regression in the code or test expectations. There is no evidence of flakiness (no passing runs for this commit) or infra issues (the failure is within the test suite, not the CI environment).",
+        "evidence": [
+          {
+            "job_name": "test on 3.14 (pydantic-evals)",
+            "log_path": "33_test on 3.14 (pydantic-evals).txt",
+            "line_start": 738,
+            "line_end": 738,
+            "quote": "\u2502  tests/test_display.py  \u2502  test_the_banner_asks_the_terminal_itself_how_wide_it_is  \u2502  580            \u2502  600         \u2502  AssertionError  \u2502",
+            "why": "Shows the failing test with an AssertionError, proving a repository regression."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "pydantic-ai__35453419958",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.95,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 10457,
+      "burned": 0,
+      "requests": 3,
+      "cached": false,
+      "seconds": 12.2,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.95,
+        "summary": "The quality checks job fails because Pyright reports overload mismatches for `tool_plain` in test files, causing the overall CI check to fail.",
+        "reasoning": "The `check` job aggregates job outcomes and fails because the `quality` job reported a failure. In the `quality checks` job the Pyright type checker emits two errors indicating that no overloads for `tool_plain` match the provided arguments in `tests/test_tools.py`. These type errors cause the `make typecheck-pyright` step to exit with a non-zero status, leading to the failure of the quality checks job and consequently the overall CI run. This is a deterministic source-code issue, not an infra or flaky problem, fitting the regression category.",
+        "evidence": [
+          {
+            "job_name": "check",
+            "log_path": "3_check.txt",
+            "line_start": 198,
+            "line_end": 198,
+            "quote": "\ud83d\udcdd quality \u2192 \u274c failure [required to succeed]",
+            "why": "Shows that the required `quality` job failed, causing the `check` job to exit with error."
+          },
+          {
+            "job_name": "quality checks",
+            "log_path": "26_quality checks.txt",
+            "line_start": 1291,
+            "line_end": 1294,
+            "quote": "/home/runner/work/pydantic-ai/pydantic-ai/tests/test_tools.py:1111:13 - error: No overloads for \"tool_plain\" match the provided arguments\n\u00a0\u00a0Argument types: ((x: int) -> str, Literal['google']) (reportCallIssue)\n/home/runner/work/pydantic-ai/pydantic-ai/tests/test_tools.py:1125:13 - error: No overloads for \"tool_plain\" match the provided arguments\n\u00a0\u00a0Argument types: ((x: int) -> str, Literal['google']) (reportCallIssue)",
+            "why": "Pyright reports type errors due to overload mismatches for `tool_plain`, causing the quality checks job to fail."
+          }
+        ],
+        "suggested_fix": "Update the overload signatures of `tool_plain` (or adjust its usage in `tests/test_tools.py`) so that the provided arguments match an existing overload, eliminating the Pyright errors."
+      }
+    },
+    {
+      "fixture": "pydantic-ai__35495282377",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.98,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7875,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 11.7,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.98,
+        "summary": "Two SSRF-related tests failed with AssertionError, causing the test job to exit with error.",
+        "reasoning": "The test job \"test on 3.11 (lowest-versions, shard 2/2)\" reports a summary of failures showing AssertionError in two tests from tests/test_ssrf.py. The job then exits with a non-zero status (exit code 1). This deterministic test failure points to a regression in the repository's code rather than flaky behavior, CI infra, or external dependency issues.",
+        "evidence": [
+          {
+            "job_name": "test on 3.11 (lowest-versions, shard 2/2)",
+            "log_path": "55_test on 3.11 (lowest-versions, shard 2_2).txt",
+            "line_start": 1018,
+            "line_end": 1019,
+            "quote": "\u2502  tests/test_ssrf.py  \u2502  TestIsPrivateIp.test_domain_key_preserves_zone_case_for_the_connecti\u2026  \u2502  256            \u2502  263         \u2502  AssertionError  \u2502\n\u2502  tests/test_ssrf.py  \u2502  TestValidateAndResolveUrl.test_zone_scoped_link_local_still_reachabl\u2026  \u2502  683            \u2502  686         \u2502  AssertionError  \u2502",
+            "why": "Shows two SSRF-related tests failed with AssertionError, indicating broken functionality."
+          },
+          {
+            "job_name": "test on 3.11 (lowest-versions, shard 2/2)",
+            "log_path": "55_test on 3.11 (lowest-versions, shard 2_2).txt",
+            "line_start": 1026,
+            "line_end": 1026,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "Marks the test step as failed due to the non\u2011zero exit code."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "pydantic__35248454086",
+      "label": null,
+      "predicted": "dependency",
+      "correct": null,
+      "confidence": 0.86,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        1,
+        1
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 37444,
+      "burned": 0,
+      "requests": 7,
+      "cached": false,
+      "seconds": 76.3,
+      "error": null,
+      "verdict": {
+        "category": "dependency",
+        "confidence": 0.86,
+        "summary": "The lint job fails because pyright warns about an outdated version and exits with a non-zero status, even though type checking reports no errors.",
+        "reasoning": "The pre\u2011commit lint step completes type checking with 0 errors, but prints a warning that a newer pyright version is available. Immediately after, the job ends with `Process completed with exit code 1`. This indicates the failure is caused by an external tool (pyright) whose version has changed and is not pinned in the CI configuration, rather than a regression in the repository code or an infrastructure outage.",
+        "evidence": [
+          {
+            "job_name": "Lint 3.15",
+            "log_path": "59_Lint 3.15.txt",
+            "line_start": 744,
+            "line_end": 749,
+            "quote": "WARNING: there is a new pyright version available (v1.1.411 -> v1.1.414).\nPlease install the new version or set PYRIGHT_PYTHON_FORCE_VERSION to `latest`\n\n0 errors, 0 warnings, 0 informations\n\n##[error]Process completed with exit code 1.",
+            "why": "The lint job reports a pyright version warning and then fails with exit code 1 despite zero type errors, showing the failure is due to the external pyright tool version."
+          }
+        ],
+        "suggested_fix": "Pin the pyright version used by the pre\u2011commit hook (e.g., via a requirements file or `pre-commit` config) or set `PYRIGHT_PYTHON_FORCE_VERSION=latest` in the CI environment so that the version warning does not cause the lint step to exit with an error."
+      }
+    },
+    {
+      "fixture": "pydantic__35411255497",
+      "label": "regression",
+      "predicted": "regression",
+      "correct": true,
+      "confidence": 0.93,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 11283,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 25.7,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.93,
+        "summary": "The test suite fails because a deprecation warning for `pydantic.generics:GenericModel` is escalated to an error, causing two tests in `test_v1_hypothesis_plugin.py` to fail across all matrix jobs.",
+        "reasoning": "During the core debug build job, pytest executes code that issues a `warnings.warn` about the moved import `pydantic.generics:GenericModel`. The CI environment treats this `PydanticDeprecatedSince20` warning as an error, causing the test to abort. The failure appears in 36 matrix jobs, indicating a deterministic problem in the repository code rather than an infra or flaky issue. The failing tests are explicitly listed in the log, confirming that the regression is due to the repo's own source (the v1\u2011hypothesis plugin importing a deprecated path).\n\nThis deterministic break across many jobs, together with the explicit `PydanticDeprecatedSince20` error, points to a regression introduced by the PR's changes to the compatibility plugin.",
+        "evidence": [
+          {
+            "job_name": "core / Test with debug build (3.14)",
+            "log_path": "58_core _ Test with debug build (3.14).txt",
+            "line_start": 1139,
+            "line_end": 1144,
+            "quote": ">           warnings.warn(\n                f'`{import_path}` has been moved to `{new_location}`.',\n                category=PydanticDeprecatedSince20,\n                stacklevel=2,\n            )\nE           pydantic.warnings.PydanticDeprecatedSince20: `pydantic.generics:GenericModel` has been moved to `pydantic.BaseModel`. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/",
+            "why": "The deprecation warning is turned into a `PydanticDeprecatedSince20` error, causing the test run to abort."
+          },
+          {
+            "job_name": "core / Test with debug build (3.14)",
+            "log_path": "58_core _ Test with debug build (3.14).txt",
+            "line_start": 1219,
+            "line_end": 1223,
+            "quote": "\u2502  tests/test_v1_hypothesis_plugin.py  \u2502  test_v1_hypothesis_plugin_imports           \u2502  15             \u2502  19          \u2502  PydanticDeprecatedSince20  \u2502\n\u2502  tests/test_v1_hypothesis_plugin.py  \u2502  test_v1_hypothesis_plugin_registers_strat\u2026  \u2502  24             \u2502  40          \u2502  PydanticDeprecatedSince20  \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\nResults (66.33s):\n          2 failed",
+            "why": "Shows the two tests that failed due to the same `PydanticDeprecatedSince20` error."
+          }
+        ],
+        "suggested_fix": "Update the v1\u2011hypothesis plugin to import `pydantic.BaseModel` (or the correct modern import) instead of the deprecated `pydantic.generics.GenericModel`, so the deprecation warning is no longer triggered."
+      }
+    },
+    {
+      "fixture": "pydantic__35499357639",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7050,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 13.0,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "The Lint job failed because the pre\u2011commit hooks made changes to a test file and exited with a non\u2011zero status.",
+        "reasoning": "The logs show that the pre\u2011commit step detected formatting issues, automatically altered `tests/typechecking/decorators.py` (removing a blank line) and then terminated with exit code 1. This deterministic failure across all Lint 3.13 matrix jobs indicates a code\u2011style regression rather than flaky behavior, CI infra, or an external dependency problem.",
+        "evidence": [
+          {
+            "job_name": "Lint 3.13",
+            "log_path": "60_Lint 3.13.txt",
+            "line_start": 704,
+            "line_end": 704,
+            "quote": "pre-commit hook(s) made changes.",
+            "why": "Shows that the pre-commit step altered source files, which under the CI configuration causes the step to fail."
+          },
+          {
+            "job_name": "Lint 3.13",
+            "log_path": "60_Lint 3.13.txt",
+            "line_start": 717,
+            "line_end": 717,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "Explicitly indicates the pre\u2011commit step failed, causing the Lint job to error."
+          }
+        ],
+        "suggested_fix": "Run the pre\u2011commit hooks locally (e.g., `pre-commit run --all-files`) and commit the resulting changes to bring the repository back into compliance with the linting standards."
+      }
+    },
+    {
+      "fixture": "ruff__35431390053",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.96,
+      "route": "human_review",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 22130,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 30.7,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.96,
+        "summary": "Clippy flagged a redundant clone in `file_watching.rs` and the `uv_metadata` tests panic due to a failed assertion, indicating a code regression.",
+        "reasoning": "The CI run fails because the clang-lint step (cargo clippy) reports a `redundant clone` error, which is treated as a build error (`-D warnings`). Additionally, two test jobs (`cargo test (linux)` and `cargo test (linux, release)`) each panic on the same test `uv_metadata::symlinked_environment_distributions_request_project_metadata` due to an `assertion failed: !created.is_empty()`. These deterministic errors stem from the repository's source code changes (the new tests and code in `crates/ty/tests/file_watching.rs`), not from external services, flaky behavior, or CI infrastructure, so they constitute a regression.\n\nThe evidence shows the specific lint error and the exact panic location, confirming that the code is currently broken.\n\nA fix would be to remove the unnecessary `clone()` call and address the logic that leaves `created` empty in the UV metadata tests.",
+        "evidence": [
+          {
+            "job_name": "cargo clippy",
+            "log_path": "39_cargo clippy.txt",
+            "line_start": 390,
+            "line_end": 390,
+            "quote": "error: redundant clone",
+            "why": "Clippy reports a `redundant clone` lint error in `crates/ty/tests/file_watching.rs`, causing the clippy job to fail."
+          },
+          {
+            "job_name": "cargo test (linux)",
+            "log_path": "18_cargo test (linux).txt",
+            "line_start": 11021,
+            "line_end": 11021,
+            "quote": "    assertion failed: !created.is_empty()",
+            "why": "The `uv_metadata::symlinked_environment_distributions_request_project_metadata` test panics because the `created` collection is unexpectedly empty."
+          },
+          {
+            "job_name": "cargo test (linux, release)",
+            "log_path": "37_cargo test (linux, release).txt",
+            "line_start": 10467,
+            "line_end": 10467,
+            "quote": "    assertion failed: !created.is_empty()",
+            "why": "The same test fails in the release configuration, confirming the failure is deterministic and not flaky."
+          }
+        ],
+        "suggested_fix": "Remove the unnecessary `.clone()` on `os_system` in `crates/ty/tests/file_watching.rs` and adjust the code that populates `created` so the `uv_metadata` tests no longer encounter an empty collection."
+      }
+    },
+    {
+      "fixture": "ruff__35496013565",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.95,
+      "route": "human_review",
+      "cited": 4,
+      "verified": 4,
+      "first_try": [
+        4,
+        4
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 29173,
+      "burned": 0,
+      "requests": 5,
+      "cached": false,
+      "seconds": 39.4,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.95,
+        "summary": "Both cargo test jobs fail with a panic in `ty::file_watching unix::symlink_inside_project`, indicating the file-watching code incorrectly indexes a symlinked file that should be ignored.",
+        "reasoning": "The logs show that the test `unix::symlink_inside_project` fails in both the debug and release test jobs. The failure is a panic triggered at `crates/ty/tests/file_watching.rs:2023`, which reports that an indexed project file (`/tmp/.../project/bar/baz.py`) was found unexpectedly. This deterministic failure across configurations points to a regression in the repository's source code (likely introduced by the recent changes to dependency handling in `crates/ty_project/src/db.rs`). There is no evidence of nondeterminism or external infra problems, so the correct classification is a regression.",
+        "evidence": [
+          {
+            "job_name": "cargo test (linux)",
+            "log_path": "34_cargo test (linux).txt",
+            "line_start": 7582,
+            "line_end": 7582,
+            "quote": "FAIL [   0.090s] (6261/9310) ty::file_watching unix::symlink_inside_project",
+            "why": "The test `unix::symlink_inside_project` failed, showing a problem in file\u2011watching logic."
+          },
+          {
+            "job_name": "cargo test (linux)",
+            "log_path": "34_cargo test (linux).txt",
+            "line_start": 7597,
+            "line_end": 7599,
+            "quote": "thread 'unix::symlink_inside_project' (60408) panicked at crates/ty/tests/file_watching.rs:2023:14:\n    Indexed project files contains '/tmp/.tmpqNpUYz/project/bar/baz.py' which was not expected.\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+            "why": "The panic reports that a symlinked file inside the project was indexed, which the test explicitly expects not to happen."
+          },
+          {
+            "job_name": "cargo test (linux, release)",
+            "log_path": "38_cargo test (linux, release).txt",
+            "line_start": 7629,
+            "line_end": 7629,
+            "quote": "FAIL [   0.068s] (6708/9306) ty::file_watching unix::symlink_inside_project",
+            "why": "The same test fails in the release build, confirming the issue is deterministic."
+          },
+          {
+            "job_name": "cargo test (linux, release)",
+            "log_path": "38_cargo test (linux, release).txt",
+            "line_start": 7644,
+            "line_end": 7646,
+            "quote": "thread 'unix::symlink_inside_project' (64037) panicked at crates/ty/tests/file_watching.rs:2023:14:\n    Indexed project files contains '/tmp/.tmpN0HbhJ/project/bar/baz.py' which was not expected.\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+            "why": "The panic reproduces the same unexpected indexing in the release configuration."
+          }
+        ],
+        "suggested_fix": "Adjust the file\u2011watching/indexing logic (e.g., in `crates/ty/tests/file_watching.rs` or the underlying watcher implementation) to correctly exclude symlinked files inside the project, restoring the expected behavior verified by the test."
+      }
+    },
+    {
+      "fixture": "ruff__35496014017",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.94,
+      "route": "human_review",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 37241,
+      "burned": 0,
+      "requests": 6,
+      "cached": false,
+      "seconds": 57.4,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.94,
+        "summary": "Deterministic failures: a Rust test (`unix::symlink_inside_project`) panics and a Hawk lint error flags unnecessary restricted visibility, indicating repository code regressions.",
+        "reasoning": "The logs show a concrete test panic in `crates/ty/tests/file_watching.rs` and a Hawk lint finding about `pub(crate) fn to_notebook_or_file` that should be private. Both are code errors unrelated to CI infrastructure or external dependencies, and they occur consistently across the two failing jobs, demonstrating a regression in the repository's source. No evidence of flaky behavior or external changes was found, and the failures are reproducible across attempts for this commit.\n\nThe test failure indicates that the project's file-watching logic now incorrectly indexes a symlinked file, while the Hawk error reveals an unnecessary visibility modifier introduced by recent changes to `session.rs`. Both need source code fixes.",
+        "evidence": [
+          {
+            "job_name": "cargo test (linux)",
+            "log_path": "29_cargo test (linux).txt",
+            "line_start": 7583,
+            "line_end": 7583,
+            "quote": "FAIL [   0.077s] (6262/9318) ty::file_watching unix::symlink_inside_project",
+            "why": "Indicates that the test `unix::symlink_inside_project` failed."
+          },
+          {
+            "job_name": "cargo test (linux)",
+            "log_path": "29_cargo test (linux).txt",
+            "line_start": 7598,
+            "line_end": 7599,
+            "quote": "Indexed project files contains '/tmp/.tmpT6na1k/project/bar/baz.py' which was not expected.",
+            "why": "Shows the panic message from the failed test, confirming a code regression in file\u2011watching."
+          },
+          {
+            "job_name": "cargo hawk",
+            "log_path": "31_cargo hawk.txt",
+            "line_start": 743,
+            "line_end": 743,
+            "quote": "error[hawk::unnecessary_restricted_visibility]: `session::DocumentTarget::to_notebook_or_file` has explicit restricted visibility but all compiled uses fit within the defining module; it can be private",
+            "why": "Hawk lint reports an unnecessary `pub(crate)` visibility, a code quality regression introduced by recent changes."
+          }
+        ],
+        "suggested_fix": "Make `session::DocumentTarget::to_notebook_or_file` private (remove `pub(crate)`) and adjust the file\u2011watching logic or test expectations so that the symlink inside project is not indexed; optionally run `cargo insta test --force-update-snapshots` to update legacy snapshot formats."
+      }
+    },
+    {
+      "fixture": "scikit-learn__35408108521",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.92,
+      "route": "human_review",
+      "cited": 3,
+      "verified": 3,
+      "first_try": [
+        3,
+        3
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 11366,
+      "burned": 0,
+      "requests": 3,
+      "cached": false,
+      "seconds": 24.0,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.92,
+        "summary": "The Check Changelog job fails because it explicitly requires a changelog entry for this PR and exits with an error.",
+        "reasoning": "The job prints a message stating that a changelog entry is required for PRs that affect users, then runs `exit 1`, causing the step to fail with exit code 1. This deterministic failure indicates the PR is missing a required changelog entry, which is a repository policy violation that must be fixed by editing the repository (adding a changelog entry or applying an appropriate bypass label). Hence the failure is due to a regression in the PR's contents rather than CI infrastructure or external dependencies.",
+        "evidence": [
+          {
+            "job_name": "A reviewer will let you know if it is required or can be bypassed",
+            "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+            "line_start": 545,
+            "line_end": 546,
+            "quote": "- if your PR is likely to affect users, you will need to add a changelog entry describing your PR changes\n- otherwise you don't need to do anything, a maintainer will set the relevant label to make this CI build pass",
+            "why": "The script prints a clear instruction that a changelog entry is required for this PR, indicating the failure is due to a missing changelog."
+          },
+          {
+            "job_name": "A reviewer will let you know if it is required or can be bypassed",
+            "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+            "line_start": 553,
+            "line_end": 553,
+            "quote": "exit 1",
+            "why": "The job explicitly exits with a non\u2011zero status, causing the step (and job) to fail."
+          },
+          {
+            "job_name": "A reviewer will let you know if it is required or can be bypassed",
+            "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+            "line_start": 562,
+            "line_end": 562,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "GitHub reports the job failed due to the non\u2011zero exit code."
+          }
+        ],
+        "suggested_fix": "Add a changelog entry in the appropriate `doc/whats_new/upcoming_changes/` file describing the changes introduced by this PR, or apply the maintainer label indicating that a changelog entry is not required."
+      }
+    },
+    {
+      "fixture": "scikit-learn__35425065902",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.88,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        1,
+        2
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 57916,
+      "burned": 0,
+      "requests": 12,
+      "cached": false,
+      "seconds": 65.4,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.88,
+        "summary": "The Lint job failed due to an invalid exception clause in `doc/conf.py`, causing the workflow to abort.",
+        "reasoning": "The CI run reports a linting failure (the Lint job exits with a non\u2011zero status). The diff for this PR replaces a valid `except FileNotFoundError:` with `except creating:`, which is not a valid exception class name and triggers a linting error. This defect resides in the repository's source code, so it is a regression.",
+        "evidence": [
+          {
+            "job_name": "Lint",
+            "log_path": "6_Lint.txt",
+            "line_start": 297,
+            "line_end": 301,
+            "quote": "### Linting completed ###\n\nLinting failed\n\n##[error]Process completed with exit code 1.",
+            "why": "Shows that the Lint job terminated with an error, causing the CI run to fail."
+          },
+          {
+            "job_name": "Check all job statuses",
+            "log_path": "0_Check all job statuses.txt",
+            "line_start": 108,
+            "line_end": 110,
+            "quote": "\u274c lint \u2192 \ud83d\udd34 failure [required to succeed]\n\u274c unit-tests \u2192 \u2b1c skipped [required to succeed]\n\u274c debian-32bit \u2192 \u2b1c skipped [required to succeed]",
+            "why": "Confirms that the lint failure prevented downstream jobs, leading to overall workflow failure."
+          }
+        ],
+        "suggested_fix": "Revert the change in `doc/conf.py` to use a valid exception type (e.g., `except FileNotFoundError:`) instead of `except creating:`."
+      }
+    },
+    {
+      "fixture": "scikit-learn__35491264734",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.85,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 61415,
+      "burned": 0,
+      "requests": 12,
+      "cached": false,
+      "seconds": 87.8,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.85,
+        "summary": "The Lint job fails with exit code 1, indicating a linting error introduced by the recent changes.",
+        "reasoning": "The Lint job runs several linters (sphinx-lint, codespell, etc.) and reports \"No problems\" for those checks, but then prints \"Linting failed\" and exits with an error. This pattern means some other lint check (e.g., flake8, black, or other style checks) detected a violation caused by the new code. No infra or dependency issue is shown, and without flaky history the failure is best interpreted as a regression: the repository code no longer satisfies the project's linting requirements.",
+        "evidence": [
+          {
+            "job_name": "Lint",
+            "log_path": "6_Lint.txt",
+            "line_start": 297,
+            "line_end": 297,
+            "quote": "Linting failed",
+            "why": "The lint step reports a failure despite earlier checks passing."
+          },
+          {
+            "job_name": "Lint",
+            "log_path": "6_Lint.txt",
+            "line_start": 299,
+            "line_end": 299,
+            "quote": "##[error]Process completed with exit code 1.",
+            "why": "The job exits with a non\u2011zero status, confirming the lint job failed."
+          }
+        ],
+        "suggested_fix": "Run the project's linting locally (e.g., `make lint` or the specific lint script) to view the detailed error messages, then fix the offending code/style issues so the lint step succeeds."
+      }
+    },
+    {
+      "fixture": "sweep__30005314760",
+      "label": "regression",
+      "predicted": "regression",
+      "correct": true,
+      "confidence": 0.97,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        0,
+        1
+      ],
+      "repairs": 2,
+      "faults": {},
+      "tokens": 25291,
+      "burned": 0,
+      "requests": 4,
+      "cached": false,
+      "seconds": 88.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.97,
+        "summary": "The macOS build fails due to Rust compilation errors: a local `categories` variable shadows the `categories()` function, causing a call to a non\u2011function and resulting in `Sized` errors.",
+        "reasoning": "The log shows deterministic compile\u2011time errors in `src/lib.rs` where `categories` is a `Vec`, not a function, and the use of a slice `[String]` in the return type triggers `Sized` errors. These errors prevent the crate from compiling, causing the `npm run tauri build` step to exit with a non\u2011zero code. This is a source\u2011code defect, therefore a regression.",
+        "evidence": [
+          {
+            "job_name": "build (macos-latest, --target aarch64-apple-darwin)",
+            "log_path": "3_build (macos-latest, --target aarch64-apple-darwin).txt",
+            "line_start": 978,
+            "line_end": 990,
+            "quote": "error[E0618]: expected function, found `Vec<_>`\n   --> src/lib.rs:166:31\n    |\n 32 | fn categories() -> Vec<(&'static str, &'static str, Vec<String>)> {\n    | ----------------------------------------------------------------- this function of the same name is available here, but it's shadowed by the local binding\n...\n164 |     let mut categories = Vec::new();\n    |         -------------- `categories` has type `Vec<_>`\n165 |     let mut reclaimable_total = 0u64;\n166 |     for (key, desc, paths) in categories() {\n    |                               ^^^^^^^^^^--\n    |                               |\n    |                               call expression requires function",
+            "why": "Shows a deterministc Rust compile error where a local Vec named `categories` shadows the `categories()` function, causing the build to fail"
+          }
+        ],
+        "suggested_fix": "Rename the local `categories` variable (or the function) to avoid shadowing, and ensure the `paths` collection is a sized type such as `Vec<String>` rather than an unsized slice."
+      }
+    },
+    {
+      "fixture": "sweep__30005725094",
+      "label": "infra",
+      "predicted": "infra",
+      "correct": true,
+      "confidence": 0.95,
+      "route": "human_review",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 7397,
+      "burned": 0,
+      "requests": 2,
+      "cached": false,
+      "seconds": 15.5,
+      "error": null,
+      "verdict": {
+        "category": "infra",
+        "confidence": 0.95,
+        "summary": "The build job fails when the Tauri action tries to create a GitHub release, receiving a 'Resource not accessible by integration' error, indicating insufficient permissions for the workflow token.",
+        "reasoning": "The failure occurs during the step that creates a GitHub release (tauri-action). The logs show the action could not find the tag and then attempted to create a release, but the GitHub API responded with a 'Resource not accessible by integration' error. This is a classic symptom of a missing or insufficient permission in the workflow configuration (e.g., GITHUB_TOKEN lacking `contents: write` scope). Because all four matrix jobs failed identically at this step, the issue is deterministic and lies in the CI environment, not in the repository's source code. Hence it is categorized as an infrastructure (CI configuration) problem.",
+        "evidence": [
+          {
+            "job_name": "build (ubuntu-22.04)",
+            "log_path": "2_build (ubuntu-22.04).txt",
+            "line_start": 1994,
+            "line_end": 1994,
+            "quote": "Couldn't find release with tag v0.1.0. Creating one.",
+            "why": "Shows the step attempted to create a release, which then failed."
+          },
+          {
+            "job_name": "build (ubuntu-22.04)",
+            "log_path": "2_build (ubuntu-22.04).txt",
+            "line_start": 1995,
+            "line_end": 1995,
+            "quote": "##[error]Resource not accessible by integration - https://docs.github.com/rest/releases/releases#create-a-release",
+            "why": "Indicates the workflow lacks permission to create a GitHub release, a CI configuration issue."
+          }
+        ],
+        "suggested_fix": "Update the workflow YAML to grant the GITHUB_TOKEN write permission for releases, e.g., add `permissions: contents: write` (or `releases: write` if supported) or use a personal access token with `repo` scope for creating releases."
+      }
+    },
+    {
+      "fixture": "uv__35371185310",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.78,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 17725,
+      "burned": 0,
+      "requests": 5,
+      "cached": false,
+      "seconds": 57.6,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.78,
+        "summary": "The CI run fails because the 'test' job produced a failure, causing the 'Check required jobs passed' step to abort.",
+        "reasoning": "The log for the 'all required jobs passed' job records the result of the 'test' job as \"failure\" (line 93) and then reports \"test: failure\" with a non\u2011zero exit code (lines 109\u2011110). No infrastructure errors or missing dependencies are indicated; the failure originates from the repository's own test execution, making this a regression introduced by recent changes.",
+        "evidence": [
+          {
+            "job_name": "all required jobs passed",
+            "log_path": "0_all required jobs passed.txt",
+            "line_start": 93,
+            "line_end": 93,
+            "quote": "\"result\": \"failure\",",
+            "why": "shows that the test job failed"
+          },
+          {
+            "job_name": "all required jobs passed",
+            "log_path": "0_all required jobs passed.txt",
+            "line_start": 109,
+            "line_end": 110,
+            "quote": "test: failure\n##[error]Process completed with exit code 1.",
+            "why": "indicates the wrapper step aborts because a required job failed"
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "uv__35371954060",
+      "label": null,
+      "predicted": "regression",
+      "correct": null,
+      "confidence": 0.92,
+      "route": "auto_post",
+      "cited": 2,
+      "verified": 2,
+      "first_try": [
+        2,
+        2
+      ],
+      "repairs": 0,
+      "faults": {},
+      "tokens": 49355,
+      "burned": 0,
+      "requests": 8,
+      "cached": false,
+      "seconds": 79.4,
+      "error": null,
+      "verdict": {
+        "category": "regression",
+        "confidence": 0.92,
+        "summary": "The CI fails because the repository's lock file is out of sync and required test files are missing, indicating a source regression.",
+        "reasoning": "The `check-lint / clippy on linux` job aborts with a Cargo error that the lock file cannot be updated due to the `--locked` flag, which means the Cargo.lock is stale relative to Cargo.toml. This is a deterministic source-code problem. The `test / cargo test on linux` job also fails with ENOENT errors when trying to open expected test directories, which stems from the repository's test expectations not being met, again pointing to a regression in the repository's code or test data. No evidence of intermittent passes or CI\u2011environment misconfiguration is present.\n\nTherefore the failure category is a regression.",
+        "evidence": [
+          {
+            "job_name": "check-lint / clippy on linux",
+            "log_path": "78_check-lint _ clippy on linux.txt",
+            "line_start": 335,
+            "line_end": 335,
+            "quote": "error: cannot update the lock file /home/runner/work/uv/uv/Cargo.lock because --locked was passed to prevent this",
+            "why": "Cargo fails because Cargo.lock is outdated, showing a source-code regression."
+          },
+          {
+            "job_name": "test / cargo test on linux",
+            "log_path": "50_test _ cargo test on linux.txt",
+            "line_start": 346,
+            "line_end": 346,
+            "quote": "##[error]ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/tests/trybuild'",
+            "why": "Test suite cannot find required directories, indicating broken repository test data."
+          }
+        ],
+        "suggested_fix": null
+      }
+    },
+    {
+      "fixture": "uv__35372848757",
+      "label": null,
+      "predicted": "infra",
+      "correct": null,
+      "confidence": 0.92,
+      "route": "human_review",
+      "cited": 1,
+      "verified": 1,
+      "first_try": [
+        0,
+        1
+      ],
+      "repairs": 1,
+      "faults": {},
+      "tokens": 12022,
+      "burned": 0,
+      "requests": 3,
+      "cached": false,
+      "seconds": 28.1,
+      "error": null,
+      "verdict": {
+        "category": "infra",
+        "confidence": 0.92,
+        "summary": "Docker login timed out while contacting Docker Hub, causing the job to fail.",
+        "reasoning": "The failing job attempts to log into Docker Hub via docker/login-action. The log shows a timeout error when reaching the Docker Hub auth endpoint, which indicates a connectivity or service outage on the CI infrastructure rather than a code regression or dependency change.",
+        "evidence": [
+          {
+            "job_name": "build-docker / build python:3.9-trixie,python3.9-trixie",
+            "log_path": "8_build-docker _ build python3.9-trixie,python3.9-trixie.txt",
+            "line_start": 58,
+            "line_end": 58,
+            "quote": "ed (Client.Timeout exceeded while awaiting headers) (Client.Timeout exceeded while awaiting headers)",
+            "why": "Shows the Docker login step failed due to a network timeout contacting Docker Hub, indicating an infrastructure/service issue."
+          }
+        ],
+        "suggested_fix": "Check Docker Hub status and network connectivity on the CI runners; consider adding retry logic or using a cached image if the outage persists."
+      }
+    }
+  ]
+}
