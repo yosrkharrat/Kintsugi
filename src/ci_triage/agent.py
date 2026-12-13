@@ -36,7 +36,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage, UsageLimits
 
-from ci_triage.logs import CLIP_MARK, normalize, verify_evidence
+from ci_triage.logs import CLIP_MARK, normalize, strip_gutter, verify_evidence
 from ci_triage.models import Evidence, Route, Verdict, category_guide, route
 from ci_triage.tools import NO_DIFF, TriageContext
 
@@ -122,6 +122,8 @@ are reduced, with omitted ranges marked — if the evidence you want is in a gap
 ask for that job's log by name rather than guessing at its contents. A very long
 line is shown with its middle cut out and marked `[... N chars cut ...]`; quote
 from one side of the mark only, since the text it replaced is not what you saw.
+The number and `|` printed left of each line are not part of the log: the
+number goes in `line_start`/`line_end`, and `quote` starts after the `| `.
 
 ## Categories
 
@@ -438,7 +440,8 @@ def repair_hint(ctx: TriageContext, ev: Evidence, reason: str) -> str:
     if raw is None:
         return f"{where}: {reason}."
     lines = [" ".join(line.split()) for line in normalize(raw)]
-    quote_lines = [" ".join(q.split()) for q in ev.quote.splitlines() if q.strip()]
+    quote = strip_gutter(ev.quote, ev.line_start, ev.line_end)
+    quote_lines = [" ".join(q.split()) for q in quote.splitlines() if q.strip()]
     if len(quote_lines) == 1:
         found = [i + 1 for i, line in enumerate(lines) if quote_lines[0] in line]
         if found:
