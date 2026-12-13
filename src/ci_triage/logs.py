@@ -350,6 +350,24 @@ def excerpt_file(path: Path, *, job_name: str, log_path: str | None = None, **kw
     return excerpt(raw, job_name=job_name, log_path=log_path or path.name, **kwargs)
 
 
+_GUTTER = re.compile(r"^\s*(\d+) \| ")
+
+
+def _strip_gutter(quote: str, line_start: int, line_end: int) -> str:
+    """Drop the `505 | ` the excerpt puts before each line it shows.
+
+    Models copy it into their quotes. Only a number inside the cited span is
+    taken for the gutter: any other is part of what the quote claims the log
+    says, and stays to be checked.
+    """
+
+    def strip(line: str) -> str:
+        m = _GUTTER.match(line)
+        return line[m.end() :] if m and line_start <= int(m.group(1)) <= line_end else line
+
+    return "\n".join(strip(line) for line in quote.splitlines())
+
+
 def verify_evidence(ev: Evidence, raw: str) -> tuple[bool, str]:
     """Check a citation against the source log.
 
@@ -367,7 +385,7 @@ def verify_evidence(ev: Evidence, raw: str) -> tuple[bool, str]:
         return False, f"line_end {ev.line_end} beyond end of log ({len(lines)} lines)"
 
     cited = " ".join(" ".join(lines[ev.line_start - 1 : ev.line_end]).split())
-    quote = " ".join(ev.quote.split())
+    quote = " ".join(_strip_gutter(ev.quote, ev.line_start, ev.line_end).split())
     if not quote:
         return False, "empty quote"
     if quote not in cited:
