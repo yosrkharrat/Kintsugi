@@ -102,6 +102,29 @@ def test_verify_evidence_rejects_a_right_quote_at_the_wrong_place():
     assert not ok
 
 
+def test_verify_evidence_accepts_a_quote_carrying_the_line_number_it_was_shown():
+    """The excerpt numbers each line (`505 | text`); a model that copies that
+    number into its quote has still quoted the line it cites."""
+    raw = "\n".join(["2026-07-23T12:00:00.0Z filler"] * 4 + ["2026-07-23T12:00:00.0Z E   assert 1 == 2"])
+    ok, reason = verify_evidence(_ev(line_start=5, line_end=5, quote="5 | E   assert 1 == 2"), raw)
+    assert ok, reason
+
+
+def test_verify_evidence_accepts_line_numbers_on_every_line_of_a_span():
+    raw = "2026-07-23T12:00:00.0Z >  assert x\n2026-07-23T12:00:00.0Z E  AssertionError"
+    quote = " 1 | >  assert x\n 2 | E  AssertionError"
+    ok, reason = verify_evidence(_ev(line_start=1, line_end=2, quote=quote), raw)
+    assert ok, reason
+
+
+def test_verify_evidence_keeps_a_line_number_outside_the_cited_span():
+    """Only the number of a line the quote cites is the excerpt's gutter; any
+    other number is part of what the model claims the log says."""
+    raw = "2026-07-23T12:00:00.0Z alpha"
+    ok, _ = verify_evidence(_ev(line_start=1, line_end=1, quote="7 | alpha"), raw)
+    assert not ok
+
+
 @pytest.mark.skipif(not FIXTURE.exists(), reason="fixture not captured")
 def test_real_fixture_reduces_hard_and_keeps_the_root_cause():
     log = FIXTURE / "logs" / "2_build (ubuntu-22.04).txt"
