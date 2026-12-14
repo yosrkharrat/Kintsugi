@@ -353,7 +353,7 @@ def excerpt_file(path: Path, *, job_name: str, log_path: str | None = None, **kw
 _GUTTER = re.compile(r"^\s*(\d+) \| ")
 
 
-def _strip_gutter(quote: str, line_start: int, line_end: int) -> str:
+def strip_gutter(quote: str, line_start: int, line_end: int) -> str:
     """Drop the `505 | ` the excerpt puts before each line it shows.
 
     Models copy it into their quotes. Only a number inside the cited span is
@@ -385,7 +385,7 @@ def verify_evidence(ev: Evidence, raw: str) -> tuple[bool, str]:
         return False, f"line_end {ev.line_end} beyond end of log ({len(lines)} lines)"
 
     cited = " ".join(" ".join(lines[ev.line_start - 1 : ev.line_end]).split())
-    quote = " ".join(_strip_gutter(ev.quote, ev.line_start, ev.line_end).split())
+    quote = " ".join(strip_gutter(ev.quote, ev.line_start, ev.line_end).split())
     if not quote:
         return False, "empty quote"
     if quote not in cited:

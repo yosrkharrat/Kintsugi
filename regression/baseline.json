@@ -8,10 +8,10 @@
   },
   {
     "model": "openrouter:openai/gpt-oss-120b",
-    "cited": 83,
-    "verified": 80,
-    "min_answered": 42,
-    "source": "reports/eval-openrouter-gpt-oss-120b-2026-12-13.json: full sweep of 2026-12-13, 42 of 43 fixtures answered (core__35489352701 ran out of output retries); rescored from the cache with the checker of #22, which accepts the excerpt's line numbers: 80 of 83 verify (the report, scored before it, says 78)",
-    "prompt_version": "d8f098c42356"
+    "cited": 90,
+    "verified": 88,
+    "min_answered": 43,
+    "source": "reports/eval-openrouter-gpt-oss-120b-2026-12-14.json: full sweep of 2026-12-14, 43 of 43 fixtures answered",
+    "prompt_version": "86728f7442b0"
   }
 ]

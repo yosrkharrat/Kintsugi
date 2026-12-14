@@ -699,3 +699,8 @@ def test_the_sandbox_runs_at_most_max_reproductions_times():
         last = ctx.reproduce("cargo test")
     assert len(sandbox.calls) == MAX_REPRODUCTIONS
     assert "the limit" in last
+
+
+def test_the_instructions_say_the_line_number_is_not_part_of_the_quote():
+    """The excerpt prints `505 | text`; models copied the `505 | ` into quotes."""
+    assert "not part of the log" in INSTRUCTIONS
