@@ -11,6 +11,7 @@ second red run unless asked to.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -243,6 +244,30 @@ def test_fail_on_error_turns_it_red(env, capsys):
 def test_the_capture_directory_is_removed_afterwards(env):
     run_action(env, FakeBackend(_result()))
     assert not (Path(env["RUNNER_TEMP"]) / "ci-triage").exists()
+
+
+def test_the_job_summary_is_inert():
+    from ci_triage.action import render_summary
+    from ci_triage.store import Status
+
+    hostile = "ping @octocat, see acme/app#12 and [this](https://e.vil) <img src=x>"
+    result = _result(ok=False, fix=hostile)
+    ev = result.verdict.evidence[0].model_copy(update={
+        "job_name": "build @octocat", "log_path": "no `@octocat` such.txt", "why": hostile})
+    verdict = result.verdict.model_copy(update={
+        "summary": hostile, "reasoning": hostile + "\n```\nopen", "evidence": [ev]})
+    check = EvidenceCheck(ev, False, f"no log named {ev.log_path!r} in this fixture")
+    result = TriageResult(verdict, result.route, result.route_reason, (check,))
+    run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
+    run = run.model_copy(update={"name": "CI](https://e.vil) @octocat"})
+
+    body = render_summary(run, result, Status.AWAITING_REVIEW, "a citation failed", model="m")
+    text = re.sub(r"(?ms)^(`{3,})[^\n]*\n.*?^\1[ \t]*$", "", body)
+    prose = re.sub(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", "", text)
+    assert "@" not in prose and "#12" not in prose and "e.vil" not in prose
+    assert "<img" not in body
+    assert f"]({run.html_url})" in prose           # the run link is still the template's
+    assert "yosrkharrat/CI-triage-agent" in prose  # and the open fence did not eat the footer
 
 
 def test_multi_line_outputs_survive_the_round_trip(tmp_path):

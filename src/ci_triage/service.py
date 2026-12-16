@@ -75,6 +75,7 @@ from ci_triage.github import (
 )
 from ci_triage.guard import ChangedFile, GuardResult, guard
 from ci_triage.models import FixPlan, Job, Route, Verdict, VerdictEdit, WorkflowRun
+from ci_triage.prose import code, inert, inert_line
 from ci_triage.store import (
     Delegation,
     DelegationStatus,
@@ -252,11 +253,18 @@ def render_comment(
     edited = edit.changes(v) if edit is not None else []
     if edit is not None:
         v = edit.apply(v)
+    # The model wrote these after reading a log a stranger may have written;
+    # nothing in them may notify, link or forge a marker (`prose.py`). A field
+    # a reviewer rewrote is the reviewer's, and is posted as they wrote it.
+    summary = v.summary if "summary" in edited else inert_line(v.summary)
+    fix = v.suggested_fix
+    if fix and "suggested fix" not in edited:
+        fix = inert(fix)
     lines = [
         comment_marker(run.id),
         f"### CI triage: **{v.category.value}** (confidence {v.confidence:.2f})",
         "",
-        v.summary,
+        summary,
         "",
         f"<details><summary>Evidence — {len(v.evidence)} citation(s), "
         "each verified against the log</summary>",
@@ -268,8 +276,8 @@ def render_comment(
         )
         fence = _fence(ev.quote)
         lines += [
-            f"**{ev.job_name}** · `{ev.log_path}` {span}",
-            f"> {ev.why}",
+            f"**{inert_line(ev.job_name)}** · {code(ev.log_path)} {span}",
+            f"> {inert_line(ev.why)}",
             "",
             f"{fence}text",
             ev.quote,
@@ -279,12 +287,13 @@ def render_comment(
     lines += ["</details>", ""]
     if trail:
         lines += ["<details><summary>How it was diagnosed</summary>", ""]
-        lines += [f"{i}. {t}" for i, t in enumerate(trail, 1)]
+        lines += [f"{i}. {inert_line(t)}" for i, t in enumerate(trail, 1)]
         lines += ["", "</details>", ""]
     if v.reasoning.strip():
-        lines += ["<details><summary>Reasoning</summary>", "", v.reasoning, "", "</details>", ""]
-    if v.suggested_fix:
-        lines += ["**Suggested fix**", "", v.suggested_fix, ""]
+        lines += ["<details><summary>Reasoning</summary>", "", inert(v.reasoning), "",
+                  "</details>", ""]
+    if fix:
+        lines += ["**Suggested fix**", "", fix, ""]
     if approved_by == AUTO_REVIEWER:
         why = "with its fix handed to Claude automatically (`CI_TRIAGE_DELEGATE=auto`)"
     elif approved_by and edited:
@@ -745,7 +754,7 @@ def render_note(
 
         lines += [
             "<details><summary>The plan Claude was given, checked against the code</summary>",
-            "", render_plan(plan), "", "</details>", "",
+            "", inert(render_plan(plan)), "", "</details>", "",
         ]
     branch = f"`{fix_branch}`"
     where = f"draft PR #{fix_pr}" if fix_pr else f"branch {branch}"
@@ -928,7 +937,7 @@ def propose(
         _note(gave, "no code fix, over to you",
               f"ci-triage read the code at `{gave.head_sha[:8]}` and found no fix it may make "
               f"within its rules, so nothing was handed to Claude.\n\n**What a person must do:** "
-              f"{plan.blocker}", store, pipeline, settings)
+              f"{inert_line(plan.blocker or '')}", store, pipeline, settings)
         return store.get_delegation(d.id)
 
     if auto:
@@ -1101,7 +1110,7 @@ def _attempt_failed(
     if moved is not None:
         _note(
             moved, "gave up, over to you",
-            f"{d.max_attempts} attempt(s) did not fix it. The last one: {outcome} "
+            f"{d.max_attempts} attempt(s) did not fix it. The last one: {inert_line(outcome)} "
             f"([run]({run_url})). The diagnosis above still stands; this one needs a person.",
             store, pipeline, settings,
         )
@@ -1283,11 +1292,12 @@ def follow_up(record: RunRecord, store: Store, pipeline: Pipeline, settings: Set
                 guard_result=result.to_json(), last_run_id=record.run_id, closed_reason=why,
             )
             if moved is not None:
-                flags = "".join(f"\n- {f}" for f in result.flags)
+                flags = "".join(f"\n- {inert_line(f)}" for f in result.flags)
                 _note(
                     moved, "fix ready",
-                    f"[CI passed]({run.html_url}) on `{moved.fix_branch}`: {why}. The diff "
-                    f"guard passed{' (sandbox: ' + trial_note + ')' if trial_note else ''}."
+                    f"[CI passed]({run.html_url}) on `{moved.fix_branch}`: {inert_line(why)}. "
+                    f"The diff guard passed"
+                    f"{' (sandbox: ' + inert_line(trial_note) + ')' if trial_note else ''}."
                     f"{chr(10) + 'For a reviewer:' + flags if flags else ''}\n\n"
                     f"Review and merge {'draft PR #' + str(moved.fix_pr) if moved.fix_pr else 'it'}"
                     f" into `{moved.head_branch}` if you accept it.",

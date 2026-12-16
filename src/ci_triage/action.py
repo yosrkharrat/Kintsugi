@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from ci_triage.github import GitHubClient, load_fixture, save_fixture
 from ci_triage.models import Route, WorkflowRun, route
+from ci_triage.prose import code, inert, inert_line
 from ci_triage.service import (
     TRIAGE_CONCLUSIONS,
     _fence,
@@ -198,11 +199,12 @@ def render_summary(
     lines = [
         f"## CI triage: `{v.category.value}` (confidence {v.confidence:.2f})",
         "",
-        f"[{run.name or 'workflow'} · run {run.id}, attempt {run.run_attempt}]({run.html_url})",
+        f"[{inert_line(run.name or 'workflow')} · run {run.id}, attempt {run.run_attempt}]"
+        f"({run.html_url})",
         "",
-        v.summary,
+        inert_line(v.summary),
         "",
-        f"{_STATUS_LINE.get(status, status.value)}: {reason}.",
+        f"{_STATUS_LINE.get(status, status.value)}: {inert_line(reason)}.",
         "",
     ]
     if comment_urls:
@@ -213,11 +215,11 @@ def render_summary(
     for check in result.checks:
         ev = check.evidence
         span = f"{ev.line_start}" if ev.line_start == ev.line_end else f"{ev.line_start}-{ev.line_end}"
-        mark = "✅ verified" if check.ok else f"❌ **not found** — {check.reason}"
+        mark = "✅ verified" if check.ok else f"❌ **not found** — {inert_line(check.reason)}"
         fence = _fence(ev.quote)
         lines += [
-            f"**{ev.job_name}** · `{ev.log_path}:{span}` · {mark}",
-            f"> {ev.why}",
+            f"**{inert_line(ev.job_name)}** · {code(f'{ev.log_path}:{span}')} · {mark}",
+            f"> {inert_line(ev.why)}",
             "",
             f"{fence}text",
             ev.quote,
@@ -225,8 +227,8 @@ def render_summary(
             "",
         ]
     if v.suggested_fix:
-        lines += ["### Suggested fix", "", v.suggested_fix, "", f"<sub>{FIX_NOTE}</sub>", ""]
-    lines += ["<details><summary>Reasoning</summary>", "", v.reasoning, "", "</details>", ""]
+        lines += ["### Suggested fix", "", inert(v.suggested_fix), "", f"<sub>{FIX_NOTE}</sub>", ""]
+    lines += ["<details><summary>Reasoning</summary>", "", inert(v.reasoning), "", "</details>", ""]
 
     cost = ""
     if (u := result.usage) is not None:

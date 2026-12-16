@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import threading
 from collections.abc import Callable
 from datetime import timedelta
@@ -22,7 +23,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ci_triage.agent import EvidenceCheck, TriageResult
-from ci_triage.models import Evidence, FailureCategory, Route, Verdict, WorkflowRun
+from ci_triage.models import (
+    Evidence,
+    FailureCategory,
+    FixPlan,
+    PlanStep,
+    Route,
+    Verdict,
+    VerdictEdit,
+    WorkflowRun,
+)
 from ci_triage.service import (
     ReviewConflict,
     Settings,
@@ -32,6 +42,7 @@ from ci_triage.service import (
     create_app,
     decide,
     render_comment,
+    render_note,
     verify_signature,
 )
 from ci_triage.store import RunRecord, Status, Store
@@ -375,6 +386,76 @@ def test_a_quote_containing_backticks_cannot_break_out_of_its_fence():
         verdict.model_copy(update={"evidence": [ev]}),
     )
     assert "````text\n```\n## injected heading\n````" in body
+
+
+# -- what the model wrote, made inert ----------------------------------------
+
+HOSTILE = (
+    "ping @octocat, see acme/app#12 and [this](https://e.vil) "
+    "<!-- ci-triage run:1 --> <img src=x>"
+)
+
+
+def _outside_code(text: str) -> str:
+    """What GitHub reads as prose: `text` without fenced blocks and code spans."""
+    text = re.sub(r"(?ms)^(`{3,})[^\n]*\n.*?^\1[ \t]*$", "", text)
+    return re.sub(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", "", text)
+
+
+def _hostile() -> Verdict:
+    verdict = _result().verdict
+    ev = verdict.evidence[0].model_copy(update={
+        "job_name": "build @octocat", "log_path": "2_build `@octocat`.txt", "why": HOSTILE,
+    })
+    return verdict.model_copy(update={
+        "summary": HOSTILE, "reasoning": HOSTILE + "\n```\nan open fence", "evidence": [ev],
+        "suggested_fix": HOSTILE,
+    })
+
+
+def test_what_the_model_wrote_is_posted_inert():
+    run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
+    body = render_comment(run, _hostile(), trail=("read the log of 'build @octocat'",))
+    prose = _outside_code(body)
+    assert "@" not in prose and "#12" not in prose and "e.vil" not in prose
+    assert "<img" not in body
+    # The template's own markup still works, and the open fence did not eat it.
+    assert "<summary>Reasoning</summary>" in prose and "**Suggested fix**" in prose
+    assert f"]({run.html_url})" in prose
+
+
+def test_a_comment_carries_exactly_one_marker():
+    run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
+    body = render_comment(run, _hostile())
+    assert body.startswith(comment_marker(run.id))
+    assert body.count("<!--") == 1
+
+
+def test_a_cited_name_cannot_leave_its_code_span():
+    run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
+    assert "``2_build `@octocat`.txt``" in render_comment(run, _hostile())
+
+
+def test_a_reviewers_edit_is_posted_as_written():
+    run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
+    edit = VerdictEdit(summary="cc @octocat: this is #12 again")
+    body = render_comment(run, _hostile(), approved_by="yosr", edit=edit)
+    assert "cc @octocat: this is #12 again" in body
+    # What the reviewer did not touch is still the model's, and still inert.
+    assert "ping @octocat" not in body and "after review by @yosr" in body
+
+
+def test_a_plan_in_a_delegation_note_is_inert():
+    plan = FixPlan(
+        feasible=True, goal=HOSTILE, verify=["tests/test_cart.py::test_total"], risks=HOSTILE,
+        steps=[PlanStep(file="src/cart.py", action="edit", change=HOSTILE, why=HOSTILE)],
+    )
+    body = render_note("<!-- ci-triage delegation:7 -->", "handed to Claude", "", plan=plan,
+                       fix_branch="ci-triage/fix-7", fix_pr=None, attempt=1, max_attempts=2)
+    prose = _outside_code(body)
+    assert "@" not in prose and "#12" not in prose and "e.vil" not in prose
+    assert body.count("<!--") == 1 and "<img" not in body
+    assert "1. **edit `src/cart.py`**" in body and "`tests/test_cart.py::test_total`" in body
 
 
 # -- the review gate -------------------------------------------------------
