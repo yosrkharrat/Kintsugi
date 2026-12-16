@@ -39,14 +39,14 @@ ATOMS = [
     "~~~", "~~~~", "\\", "\\\\", "\\`", "\\@", "\\#", "\\[", "\\<", "\\&", "\n", "\n\n", "    ",
     "\t", " ", " ", " ", "> ", "- ", "1. ", "# ", "---", "===", "|", "*", "**", "_", "\\-", "\\:",
     "\\.", "\\*", "\\_", "\\~", "\\!", "\\]", "GH", "12", "https", "://e.vil", "octo", "cat",
-    "www", ".e.vil", "", "", "word", "code", "py", "a", "b", "é", "(", ")", "]", "[",
+    "www", ".e.vil", "\ue000", "\ue001", "word", "code", "py", "a", "b", "é", "(", ")", "]", "[",
     "!", ":", ".", ",", "/", "-", "+", "@", "#", "&", "<", ">", ";", "'", '"',
     # Tables, cmark's length limits, viewers, whitespace and look-alikes.
     "|", "|", "|", "\n", "\n", "\n", "-|-", ":-", ":-:", "|-|", "\n:-\n", "\n|-|\n", "a|b\n-|-\n",
     "\\|", "\n-\n", "\n---\n", "`" * 79, "`" * 80, "`" * 81, "`" * 254, "`" * 255, "`" * 256,
     "~" * 255, "\n```\n", "\n~~~\n", "```mermaid\n", "~~~x\n", "$", "$$", "\r", "\r\n", "\x0c",
-    "\x0b", "\x1c", "\x85", " ", " ", "\xa0", "\x00", "​", "‍", "﻿",
-    "‮", "＠octocat", "＃12", "[^1]", "[^1]: x", "- [ ] ", "> [!NOTE]\n", "\\\n", "  \n",
+    "\x0b", "\x1c", "\x85", "\u2028", "\u2029", "\xa0", "\x00", "\u200b", "\u200d", "\ufeff",
+    "\u202e", "\uff20octocat", "\uff0312", "[^1]", "[^1]: x", "- [ ] ", "> [!NOTE]\n", "\\\n", "  \n",
     "&amp;#64;", "&lt;img src=x>", "HTTPS://E.VIL", "WWW.E.VIL", "ftp://e.vil", "xmpp:a@e.vil",
     "gh-7", "Gh-7", "acme/app@deadbeef", "x@y.z", "\\\\`", "`@octocat|`", "`<img src=x>|`",
 ]
@@ -138,8 +138,9 @@ def problems(template: str, field: str) -> list[str]:
 
 def main(cases: int, seed: int, stop_after: int = 8) -> int:
     rnd = random.Random(seed)
-    failing = 0
-    for done in range(1, cases + 1):
+    failing = done = 0
+    for _ in range(cases):
+        done += 1
         src = "".join(rnd.choice(ATOMS) for _ in range(rnd.randint(1, 16)))
         block, line = inert(src), inert_line(src)
         found = (

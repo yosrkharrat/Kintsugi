@@ -144,6 +144,9 @@ def test_no_table_can_form():
     # a form feed above the row is a header.
     for header in ("\xa0", "x\n\x0c", "x\n \u2028"):
         assert inert(f"{header}\n:-\n`@octocat|`").splitlines()[-2] == ":\\-"
+    # Any whitespace may trail the row, not only spaces and tabs.
+    assert inert("b\n------\t\x0b").split("\n")[1] == "-----\\-\t\x0b"
+    assert inert("b\n:-\x0c").split("\n")[1] == ":\\-\x0c"
     # A rule between paragraphs has no header above it, and stays a rule.
     assert inert("a\n\n---\n\nb") == "a\n\n---\n\nb"
 
@@ -185,6 +188,9 @@ def test_a_fence_cannot_ask_for_a_viewer():
 def test_a_bare_www_at_the_end_is_code():
     # The template's full stop after it would make `www.` a link.
     assert inert_line("every job passed, see www") == "every job passed, see `www`"
+    # cmark links `www.` after a space, `*`, `_`, `~` or `(`, and after nothing else.
+    assert inert_line("see _www") == "see _`www`" and inert_line("see (www") == "see (`www`"
+    assert inert_line("awww") == "awww"
 
 
 def test_characters_that_reorder_the_line_are_dropped():

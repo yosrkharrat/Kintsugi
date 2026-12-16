@@ -38,10 +38,9 @@ written here, and the only backslashes are the escapes written here.
 against cmark-gfm, the parser GitHub's is built on, and from an independent
 review that broke the first version three ways: a table row cutting a code
 span at `|`, and cmark's limits on how long a delimiter (80) and a fence (255)
-may be. The last 375,000 random hostile strings rendered with no live mention,
-reference, link or tag. What GitHub does after cmark (its mention and
-reference filters, its diagram viewers) is reasoned about here, not tested: no
-test posts to GitHub.
+may be. `scripts/fuzz_prose.py` is that harness. What GitHub does after cmark
+(its mention and reference filters, its diagram viewers) is reasoned about
+here, not tested: no test posts to GitHub.
 """
 
 from __future__ import annotations
@@ -91,7 +90,7 @@ _VIEWERS = frozenset({"mermaid", "math", "geojson", "topojson", "stl"})
 #: `:-`, `|---|:-:|`. GFM cuts a table's rows into cells at every `|` before
 #: it reads code spans, so in a table a span holding a pipe is cut in two and
 #: both halves are prose again. Without this row there is no table.
-_DELIMITER_ROW = re.compile(r"^[>\s]*(?=[^-]*-)[|:\- \t]+$")
+_DELIMITER_ROW = re.compile(r"^[>\s]*(?=[^-]*-)[|:\-\s]+$")
 
 #: The longest backtick run this module writes. cmark, which GitHub's parser
 #: is built on, stops reading a code span's delimiter at 80 backticks and a
@@ -259,7 +258,7 @@ def _prose(line: str) -> str:
 
 #: A field that ends in a bare `www`, where a link could start. The template
 #: often writes a full stop straight after a field, and `www.` is a link.
-_WWW_AT_END = re.compile(r"(?<![\w`])(?i:www)$")
+_WWW_AT_END = re.compile(r"(?<![^\W_]|`)(?i:www)$")
 
 
 def _seal(text: str) -> str:
