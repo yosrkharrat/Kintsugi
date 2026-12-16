@@ -165,5 +165,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # The pure helpers in lib/: what a run's record means for the page.
+      - name: Test
+        run: pnpm test
+
       - name: Build
         run: pnpm build
