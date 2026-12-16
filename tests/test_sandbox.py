@@ -152,9 +152,24 @@ def test_make_sandbox():
         make_sandbox("vm")
 
 
+def _docker_daemon_answers() -> bool:
+    try:
+        return subprocess.run(
+            ["docker", "info"], capture_output=True, timeout=20, check=False
+        ).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 @pytest.mark.skipif(shutil.which("docker") is None, reason="docker not installed")
 @pytest.mark.timeout(900)  # pulls python:3.12 the first time
 def test_reproduces_inside_a_real_container(repo):
+    # Installed is not running: on a laptop the daemon (OrbStack, Docker
+    # Desktop) is often stopped, and that is no reason for a red suite. On CI
+    # it is always there, so a daemon that does not answer fails the test
+    # below rather than skipping the one check that isolation is real.
+    if not os.environ.get("CI") and not _docker_daemon_answers():
+        pytest.skip("the docker daemon is not running")
     url, sha = repo
     src = url.removeprefix("file://")
     sandbox = DockerSandbox(
