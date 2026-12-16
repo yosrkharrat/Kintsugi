@@ -9,8 +9,10 @@ committed baseline (`regression/baseline.json`) and says pass or fail.
    citations, one quote more or less moves the rate by two points, and a gate
    that fails on noise is a gate people learn to re-run. So the run fails only
    when the baseline rate lies above the 95% Wilson interval of the new rate.
-   At the baseline's 92% (44 of 48), a sweep of 48 citations fails at 40
-   verified (83%) or fewer.
+   At the Groq baseline's 92% (44 of 48), a sweep of 48 citations fails at 40
+   verified (83%) or fewer. At the OpenRouter baseline's 98% (88 of 90), a
+   sweep of 90 fails at 85 verified (94%) or fewer: a higher baseline on more
+   citations leaves less room.
    A real regression of that size is what the gate exists for.
 2. *Any auto-post resting on an invented quote.* The service refuses these, so
    they never reach a PR, but the eval counts them as a liability and a change
