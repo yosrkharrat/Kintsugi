@@ -35,10 +35,12 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from ci_triage.delegate import Attempt, fix_branch, render_brief
     from ci_triage.models import FixPlan, Verdict
+    from ci_triage.prose import code, inert_line
     from ci_triage.service import (
         AUTO_REVIEWER,
         TRIAGE_CONCLUSIONS,
         delegation_marker,
+        render_fix_pr,
         render_note,
     )
     from ci_triage.store import DelegationStatus
@@ -191,8 +193,8 @@ class DelegationWorkflow:
             self._move(status=DelegationStatus.GAVE_UP, error=str(failure),
                        closed_reason=reason, step="done")
             await self._note("gave up, over to you",
-                             f"ci-triage could not go on ({reason}). The diagnosis above still "
-                             "stands; this one needs a person.")
+                             f"ci-triage could not go on ({inert_line(reason)}). The diagnosis "
+                             "above still stands; this one needs a person.")
         assert self._state is not None
         return self._state
 
@@ -215,7 +217,7 @@ class DelegationWorkflow:
                 "no code fix, over to you",
                 f"ci-triage read the code at `{req.pull.head_sha[:8]}` and found no fix it may "
                 f"make within its rules, so nothing was handed to Claude.\n\n"
-                f"**What a person must do:** {plan.blocker}")
+                f"**What a person must do:** {inert_line(plan.blocker or '')}")
             return
         self._move(brief=self._brief(attempt=1))
 
@@ -243,8 +245,8 @@ class DelegationWorkflow:
             await self._note(
                 "gave up, over to you",
                 f"{self._state.max_attempts} attempt(s) did not fix it. The last one: "
-                f"{entry['outcome']} ([run]({run_url})). The diagnosis above still stands; "
-                "this one needs a person.")
+                f"{inert_line(entry['outcome'])} ([run]({run_url})). The diagnosis above still "
+                "stands; this one needs a person.")
             return
 
     def _brief(self, *, attempt: int, history: list[dict] | None = None) -> str:
@@ -356,8 +358,8 @@ class DelegationWorkflow:
         await self._note(
             f"handed to Claude, attempt {attempt} of {s.max_attempts}",
             f"The diagnosis of this PR's failing run was handed to Claude, which will push a fix "
-            f"to `{s.fix_branch}`. ci-triage will open it as a draft PR into `{s.head_branch}` "
-            "and follow its CI.")
+            f"to `{s.fix_branch}`. ci-triage will open it as a draft PR into "
+            f"{code(s.head_branch)} and follow its CI.")
 
     async def _follow(self, req: DelegationRequest) -> dict | None:
         """Wait for this attempt's outcome. Returns the failed attempt's history
@@ -421,14 +423,8 @@ class DelegationWorkflow:
                     FixPrRequest(
                         on=req.origin.ref, head=s.fix_branch, base=s.head_branch,
                         title=f"ci-triage: fix for #{s.pr_number}",
-                        body=(
-                            f"Claude's fix for the failing CI on #{s.pr_number}, from "
-                            "ci-triage's diagnosis.\n\nci-triage follows this PR's CI and "
-                            "reports it fixed only when the jobs that failed "
-                            f"({', '.join(s.failed_jobs) or 'none recorded'}) pass, nothing "
-                            f"else fails, and the diff guard passes. Merge it into "
-                            f"`{s.head_branch}` if you accept it.\n\n{delegation_marker(s.id)}"
-                        ),
+                        body=render_fix_pr(s.pr_number, s.failed_jobs, s.head_branch,
+                                           delegation_marker(s.id)),
                     ),
                     result_type=int,
                     start_to_close_timeout=timedelta(minutes=2),
@@ -463,16 +459,16 @@ class DelegationWorkflow:
         if j.kind == "fixed":
             self._move(status=DelegationStatus.FIXED, step="done", guard_result=j.guard,
                        last_run_id=run.run_id, closed_reason=j.reason)
-            flags = "".join(f"\n- {f}" for f in j.flags)
-            sandbox = f" (sandbox: {j.trial_note})" if j.trial_note else ""
+            flags = "".join(f"\n- {inert_line(f)}" for f in j.flags)
+            sandbox = f" (sandbox: {inert_line(j.trial_note)})" if j.trial_note else ""
             s = self._state
             assert s is not None
             where = f"draft PR #{s.fix_pr}" if s.fix_pr else "it"
             await self._note(
                 "fix ready",
-                f"[CI passed]({j.run.html_url}) on `{s.fix_branch}`: {j.reason}. The diff guard "
+                f"[CI passed]({j.run.html_url}) on `{s.fix_branch}`: {inert_line(j.reason)}. The diff guard "
                 f"passed{sandbox}.{chr(10) + 'For a reviewer:' + flags if flags else ''}\n\n"
-                f"Review and merge {where} into `{s.head_branch}` if you accept it.")
+                f"Review and merge {where} into {code(s.head_branch)} if you accept it.")
             return True, None
 
         # Not fixed: by CI, or by the guard.

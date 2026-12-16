@@ -865,6 +865,31 @@ def test_no_code_fix_closes_the_delegation_without_a_claude_run(make):
     assert store.get(rid).status is Status.POSTED
 
 
+def test_a_blocker_the_planner_wrote_is_posted_inert(make):
+    gh = FakeGitHub(_result())
+    gh.planned = _planned(NO_FIX.model_copy(update={
+        "blocker": "Ask @octocat, as in acme/app#12 and [here](https://e.vil).\n\n```\nopen"}))
+    client, _store, worker = make(gh, mode="auto")
+    _fail(client, worker)
+    [note] = gh.notes()
+    assert "**What a person must do:** Ask `@octocat`, as in `acme/app#12`" in note
+    assert "https://e.vil" not in note.replace("`https://e.vil`", "")
+    # One line, so the open fence cannot swallow the note's footer.
+    assert note.splitlines()[-1].startswith("<sub>Attempt 1 of")
+
+
+def test_what_claude_said_is_posted_inert(make):
+    gh, client, store, worker, _rid, d = _dispatched(make)
+    gh.said = "I could not fix it. cc @octocat <!-- ci-triage delegation:99 -->"
+    _fix_run(gh, client, worker, d, "success")
+    _fix_run(gh, client, worker, store.get_delegation(d.id), "success")
+    [note] = [n for n in gh.notes() if "gave up" in n]
+    assert "cc `@octocat` &lt;!-- ci-triage delegation:99 -->" in note
+    assert note.count("<!--") == 1
+    # The next brief still got Claude's words as they were.
+    assert gh.said in gh.dispatched[1]["brief"]
+
+
 def test_no_code_fix_in_review_mode_is_closed_too(make):
     gh = FakeGitHub(_result())
     gh.planned = _planned(NO_FIX)

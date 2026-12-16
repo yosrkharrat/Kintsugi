@@ -75,6 +75,7 @@ from ci_triage.github import (
 )
 from ci_triage.guard import ChangedFile, GuardResult, guard
 from ci_triage.models import FixPlan, Job, Route, Verdict, VerdictEdit, WorkflowRun
+from ci_triage.prose import code, fenced, inert, inert_line
 from ci_triage.store import (
     Delegation,
     DelegationStatus,
@@ -216,15 +217,6 @@ def comment_marker(run_id: int) -> str:
     return f"<!-- ci-triage run:{run_id} -->"
 
 
-def _fence(text: str) -> str:
-    """A code fence longer than any backtick run inside `text`."""
-    longest = run = 0
-    for ch in text:
-        run = run + 1 if ch == "`" else 0
-        longest = max(longest, run)
-    return "`" * max(3, longest + 1)
-
-
 #: Who "approved" a diagnosis posted alongside an automatic delegation. Not a
 #: valid GitHub login, so no person can be mistaken for it.
 AUTO_REVIEWER = "ci-triage[auto]"
@@ -248,6 +240,12 @@ def render_comment(
     shown is the verdict's own. A suggested fix only reaches a comment through
     a reviewer, and the footer names them. So does it when the reviewer changed
     the words (`edit`): what a person wrote is never passed off as the agent's.
+
+    The model wrote its prose after reading a log a stranger may have written,
+    so nothing in it may notify, link or forge a marker (`prose.py`). That
+    holds for a field a reviewer edited too. An edit starts from the model's
+    words, and a reviewer who fixes a typo has not vouched for a mention that
+    was already in the sentence.
     """
     edited = edit.changes(v) if edit is not None else []
     if edit is not None:
@@ -256,7 +254,7 @@ def render_comment(
         comment_marker(run.id),
         f"### CI triage: **{v.category.value}** (confidence {v.confidence:.2f})",
         "",
-        v.summary,
+        inert_line(v.summary),
         "",
         f"<details><summary>Evidence — {len(v.evidence)} citation(s), "
         "each verified against the log</summary>",
@@ -266,25 +264,23 @@ def render_comment(
         span = f"line {ev.line_start}" if ev.line_start == ev.line_end else (
             f"lines {ev.line_start}-{ev.line_end}"
         )
-        fence = _fence(ev.quote)
         lines += [
-            f"**{ev.job_name}** · `{ev.log_path}` {span}",
-            f"> {ev.why}",
+            f"**{inert_line(ev.job_name)}** · {code(ev.log_path)} {span}",
+            f"> {inert_line(ev.why)}",
             "",
-            f"{fence}text",
-            ev.quote,
-            fence,
+            fenced(ev.quote, "text"),
             "",
         ]
     lines += ["</details>", ""]
     if trail:
         lines += ["<details><summary>How it was diagnosed</summary>", ""]
-        lines += [f"{i}. {t}" for i, t in enumerate(trail, 1)]
+        lines += [f"{i}. {inert_line(t)}" for i, t in enumerate(trail, 1)]
         lines += ["", "</details>", ""]
     if v.reasoning.strip():
-        lines += ["<details><summary>Reasoning</summary>", "", v.reasoning, "", "</details>", ""]
+        lines += ["<details><summary>Reasoning</summary>", "", inert(v.reasoning), "",
+                  "</details>", ""]
     if v.suggested_fix:
-        lines += ["**Suggested fix**", "", v.suggested_fix, ""]
+        lines += ["**Suggested fix**", "", inert(v.suggested_fix), ""]
     if approved_by == AUTO_REVIEWER:
         why = "with its fix handed to Claude automatically (`CI_TRIAGE_DELEGATE=auto`)"
     elif approved_by and edited:
@@ -732,6 +728,17 @@ def render_delegation_note(d: Delegation, headline: str, detail: str = "") -> st
     )
 
 
+def render_fix_pr(pr_number: int, failed_jobs: list[str], head_branch: str, marker: str) -> str:
+    """The body of the draft PR that carries Claude's fix: shared by both engines."""
+    jobs = ", ".join(inert_line(j) for j in failed_jobs) or "none recorded"
+    return (
+        f"Claude's fix for the failing CI on #{pr_number}, from ci-triage's diagnosis.\n\n"
+        "ci-triage follows this PR's CI and reports it fixed only when the jobs that "
+        f"failed ({jobs}) pass, nothing else fails, and the diff guard passes. Merge it into "
+        f"{code(head_branch)} if you accept it.\n\n{marker}"
+    )
+
+
 def render_note(
     marker: str, headline: str, detail: str = "", *, plan: FixPlan | None, fix_branch: str,
     fix_pr: int | None, attempt: int, max_attempts: int,
@@ -745,7 +752,7 @@ def render_note(
 
         lines += [
             "<details><summary>The plan Claude was given, checked against the code</summary>",
-            "", render_plan(plan), "", "</details>", "",
+            "", inert(render_plan(plan)), "", "</details>", "",
         ]
     branch = f"`{fix_branch}`"
     where = f"draft PR #{fix_pr}" if fix_pr else f"branch {branch}"
@@ -928,7 +935,7 @@ def propose(
         _note(gave, "no code fix, over to you",
               f"ci-triage read the code at `{gave.head_sha[:8]}` and found no fix it may make "
               f"within its rules, so nothing was handed to Claude.\n\n**What a person must do:** "
-              f"{plan.blocker}", store, pipeline, settings)
+              f"{inert_line(plan.blocker or '')}", store, pipeline, settings)
         return store.get_delegation(d.id)
 
     if auto:
@@ -1013,7 +1020,7 @@ def dispatch(d: Delegation, store: Store, pipeline: Pipeline, settings: Settings
         claimed, f"handed to Claude, attempt {claimed.attempt} of {claimed.max_attempts}",
         f"The diagnosis of this PR's failing run was handed to Claude, which will push a fix to "
         f"`{claimed.fix_branch}`. ci-triage will open it as a draft PR into "
-        f"`{claimed.head_branch}` and follow its CI.",
+        f"{code(claimed.head_branch)} and follow its CI.",
         store, pipeline, settings,
     )
     return claimed
@@ -1101,7 +1108,7 @@ def _attempt_failed(
     if moved is not None:
         _note(
             moved, "gave up, over to you",
-            f"{d.max_attempts} attempt(s) did not fix it. The last one: {outcome} "
+            f"{d.max_attempts} attempt(s) did not fix it. The last one: {inert_line(outcome)} "
             f"([run]({run_url})). The diagnosis above still stands; this one needs a person.",
             store, pipeline, settings,
         )
@@ -1283,14 +1290,15 @@ def follow_up(record: RunRecord, store: Store, pipeline: Pipeline, settings: Set
                 guard_result=result.to_json(), last_run_id=record.run_id, closed_reason=why,
             )
             if moved is not None:
-                flags = "".join(f"\n- {f}" for f in result.flags)
+                flags = "".join(f"\n- {inert_line(f)}" for f in result.flags)
                 _note(
                     moved, "fix ready",
-                    f"[CI passed]({run.html_url}) on `{moved.fix_branch}`: {why}. The diff "
-                    f"guard passed{' (sandbox: ' + trial_note + ')' if trial_note else ''}."
+                    f"[CI passed]({run.html_url}) on `{moved.fix_branch}`: {inert_line(why)}. "
+                    f"The diff guard passed"
+                    f"{' (sandbox: ' + inert_line(trial_note) + ')' if trial_note else ''}."
                     f"{chr(10) + 'For a reviewer:' + flags if flags else ''}\n\n"
                     f"Review and merge {'draft PR #' + str(moved.fix_pr) if moved.fix_pr else 'it'}"
-                    f" into `{moved.head_branch}` if you accept it.",
+                    f" into {code(moved.head_branch)} if you accept it.",
                     store, pipeline, settings,
                 )
             return checked(f"fixed: {why}")
@@ -1385,13 +1393,8 @@ def _housekeep_one(d: Delegation, store: Store, pipeline: Pipeline, settings: Se
         number = pipeline.open_fix_pr(
             d, head=d.fix_branch, base=d.head_branch,
             title=f"ci-triage: fix for #{d.pr_number}",
-            body=(
-                f"Claude's fix for the failing CI on #{d.pr_number}, from ci-triage's diagnosis.\n\n"
-                f"ci-triage follows this PR's CI and reports it fixed only when the jobs that "
-                f"failed ({', '.join(d.failed_jobs) or 'none recorded'}) pass, nothing else "
-                "fails, and the diff guard passes. Merge it into "
-                f"`{d.head_branch}` if you accept it.\n\n{delegation_marker(d.id)}"
-            ),
+            body=render_fix_pr(d.pr_number, d.failed_jobs, d.head_branch,
+                               delegation_marker(d.id)),
         )
         store.note_delegation(d.id, fix_pr=number)
         log.info("delegation %s: opened draft PR #%s", d.id, number)

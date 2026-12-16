@@ -408,6 +408,22 @@ def test_a_plan_with_no_code_fix_spends_no_claude_run(env) -> None:  # type: ign
     assert stubs.headlines() == ["### ci-triage fix: no code fix, over to you"]
 
 
+def test_a_blocker_the_planner_wrote_is_posted_inert(env) -> None:  # type: ignore[no-untyped-def]
+    plan = FixPlan(feasible=False, blocker="Ask @octocat, as in acme/app#12.", goal="g",
+                   steps=[], verify=[])
+    stubs = Stubs(plan=plan)
+
+    async def go(client: Client) -> DelegationState:
+        rig = Rig(client, stubs)
+        async with rig.worker:
+            await rig.triage(opts("auto"))
+            return await rig.until(lambda s: s.final)
+
+    run_in(env, go)
+    [note] = [n.body for n in stubs.notes]
+    assert "**What a person must do:** Ask `@octocat`, as in `acme/app#12`." in note
+
+
 def test_no_ci_before_the_deadline_closes_it_stale(env) -> None:  # type: ignore[no-untyped-def]
     stubs = Stubs()
 
