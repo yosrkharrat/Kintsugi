@@ -34,9 +34,14 @@ than any backtick run inside it, and every other backtick, backslash and `~~~`
 escaped. The only code regions GitHub can find in the result are the ones
 written here, and the only backslashes are the escapes written here.
 
-`tests/test_prose.py` holds the cases. The function was also run on 200,000
-random hostile strings, rendered by cmark-gfm (the parser GitHub's is built
-on), with no live mention, reference, link or tag in any of them.
+`tests/test_prose.py` holds the cases. They came from two rounds of fuzzing
+against cmark-gfm, the parser GitHub's is built on, and from an independent
+review that broke the first version three ways: a table row cutting a code
+span at `|`, and cmark's limits on how long a delimiter (80) and a fence (255)
+may be. The last 375,000 random hostile strings rendered with no live mention,
+reference, link or tag. What GitHub does after cmark (its mention and
+reference filters, its diagram viewers) is reasoned about here, not tested: no
+test posts to GitHub.
 """
 
 from __future__ import annotations
@@ -76,10 +81,35 @@ _LIVE = re.compile(
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _INFO = re.compile(r"[\w+.-]*")
 _TICKS = re.compile(r"`+")
+_TILDES = re.compile(r"~+")
+
+#: Fence languages GitHub hands to an embedded viewer instead of showing as
+#: code. A diagram or a formula can carry links of its own.
+_VIEWERS = frozenset({"mermaid", "math", "geojson", "topojson", "stl"})
+
+#: A table's delimiter row, once any `>` and indentation are off: `-|-`,
+#: `:-`, `|---|:-:|`. GFM cuts a table's rows into cells at every `|` before
+#: it reads code spans, so in a table a span holding a pipe is cut in two and
+#: both halves are prose again. Without this row there is no table.
+_DELIMITER_ROW = re.compile(r"^[>\s]*(?=[^-]*-)[|:\- \t]+$")
+
+#: The longest backtick run this module writes. cmark, which GitHub's parser
+#: is built on, stops reading a code span's delimiter at 80 backticks and a
+#: fence at 255: past those, what was wrapped is prose again.
+MAX_RUN = 32
+
+#: Characters that change the direction text is drawn in, so a line can read
+#: as something other than what it says.
+_BIDI = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
-def _longest_ticks(text: str) -> int:
-    return max((len(run) for run in _TICKS.findall(text)), default=0)
+def _longest(pattern: re.Pattern[str], text: str) -> int:
+    return max((len(run) for run in pattern.findall(text)), default=0)
+
+
+def _cap_ticks(text: str) -> str:
+    """`text` with no backtick run that a delimiter of `MAX_RUN` could not wrap."""
+    return _TICKS.sub(lambda m: m.group()[: MAX_RUN - 1], text)
 
 
 def code(text: str) -> str:
@@ -89,12 +119,29 @@ def code(text: str) -> str:
     model cited, a file a plan names. A backtick in it cannot close the span,
     because the delimiter is longer than any run inside.
     """
-    text = re.sub(r"[\r\n]+", " ", text)
+    text = _cap_ticks(re.sub(r"[\r\n]+", " ", text))
     if not text:
         return "` `"
-    ticks = "`" * (_longest_ticks(text) + 1)
+    ticks = "`" * (_longest(_TICKS, text) + 1)
     pad = " " if text.startswith("`") or text.endswith("`") else ""
     return f"{ticks}{pad}{text}{pad}{ticks}"
+
+
+def fenced(text: str, info: str = "") -> str:
+    """`text` as one fenced block, whatever it contains.
+
+    The fence is longer than any backtick run in `text`. When that would take
+    more backticks than GitHub reads as a fence, tildes are used instead, which
+    only a line of tildes can close; `text` is shown exactly either way. Only
+    when both run too long are the backticks cut down.
+    """
+    if _longest(_TICKS, text) < MAX_RUN:
+        fence = "`" * max(3, _longest(_TICKS, text) + 1)
+    elif _longest(_TILDES, text) < MAX_RUN:
+        fence = "~" * max(3, _longest(_TILDES, text) + 1)
+    else:
+        text, fence = _cap_ticks(text), "`" * MAX_RUN
+    return f"{fence}{info}\n{text}\n{fence}"
 
 
 def _read(line: str) -> list[tuple[bool, str]]:
@@ -133,8 +180,10 @@ def _read(line: str) -> list[tuple[bool, str]]:
     return parts
 
 
-def _without_stand_ins(text: str) -> str:
-    return text.replace(_TICK, "").replace(_SLASH, "")
+def _clean(text: str) -> str:
+    """`text` without the stand-ins, should it hold any, and without the
+    characters that reorder a line."""
+    return _BIDI.sub("", text.replace(_TICK, "").replace(_SLASH, ""))
 
 
 def _plain(text: str) -> str:
@@ -208,6 +257,15 @@ def _prose(line: str) -> str:
     return "".join(out)
 
 
+#: A field that ends in a bare `www`, where a link could start. The template
+#: often writes a full stop straight after a field, and `www.` is a link.
+_WWW_AT_END = re.compile(r"(?<![\w`])(?i:www)$")
+
+
+def _seal(text: str) -> str:
+    return _WWW_AT_END.sub(lambda m: code(m.group()), text)
+
+
 def inert_line(text: str) -> str:
     """`text` on one line, with nothing in it that GitHub acts on.
 
@@ -215,7 +273,7 @@ def inert_line(text: str) -> str:
     summary, a citation's `why`, a job name, a list item. Line breaks become
     spaces, so the field cannot open a block that runs on past it.
     """
-    return _prose(" ".join(_without_stand_ins(text).split()))
+    return _seal(_prose(" ".join(_clean(text).split())))
 
 
 def inert(text: str) -> str:
@@ -224,16 +282,27 @@ def inert(text: str) -> str:
     For a field that stands on its own lines: reasoning, a suggested fix, a
     rendered plan. Fenced blocks are kept, each rewritten with a fence longer
     than any backtick run inside it, and one left open is closed, so the field
-    cannot swallow what follows it.
+    cannot swallow what follows it. No table can form: see `_DELIMITER_ROW`.
     """
-    lines = _without_stand_ins(text).strip("\n").splitlines()
+    lines = re.sub(r"\r\n?", "\n", _clean(text)).split("\n")
+    while lines and not lines[0].strip(" \t"):
+        lines.pop(0)
+    while lines and not lines[-1].strip(" \t"):
+        lines.pop()
     out: list[str] = []
     i = 0
     while i < len(lines):
         m = _FENCE.match(lines[i])
         opens = m is not None and not (m.group(1)[0] == "`" and "`" in m.group(2))
         if not opens or m is None:
-            out.append(_prose(lines[i]))
+            line = _prose(lines[i])
+            # A delimiter row needs a header on the line above it. Escaping
+            # one hyphen leaves the line reading the same and makes it text.
+            # Only spaces and tabs make that line blank, as Markdown counts it.
+            if out and out[-1].strip(" \t") and _DELIMITER_ROW.match(line):
+                cut = line.rindex("-")
+                line = f"{line[:cut]}\\{line[cut:]}"
+            out.append(line)
             i += 1
             continue
         char, length = m.group(1)[0], len(m.group(1))
@@ -245,6 +314,6 @@ def inert(text: str) -> str:
             body.append(lines[i])
             i += 1
         i += 1  # the closing fence, when there was one
-        fence = "`" * max(3, _longest_ticks("\n".join(body)) + 1)
-        out += [fence + (info.group() if info else ""), *body, fence]
-    return "\n".join(out)
+        language = info.group() if info else ""
+        out.append(fenced("\n".join(body), "" if language.lower() in _VIEWERS else language))
+    return _seal("\n".join(out))

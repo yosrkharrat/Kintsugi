@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from ci_triage.prose import code, inert, inert_line
+from ci_triage.prose import code, fenced, inert, inert_line
 
 
 def _outside_code(text: str) -> str:
@@ -131,6 +131,71 @@ def test_a_fence_info_string_carries_nothing():
     assert inert("```py <img src=x> @octocat\nx\n```").splitlines()[0] == "```py"
 
 
+def test_no_table_can_form():
+    # GFM cuts a table row into cells before it reads code spans, so a span
+    # holding `|` is cut in two and both halves become prose. Without a
+    # delimiter row there is no table.
+    assert inert("x\n:-\n`<img src=x> @octocat|`").splitlines()[1] == ":\\-"
+    table = "| step | what ran |\n|---|---|\n| lint | `grep -r @octocat . | wc -l` |"
+    assert inert(table).splitlines()[1] == "|---|--\\-|"
+    assert inert("> a|b\n> -|-\n> 1|2").splitlines()[1] == "> -|\\-"
+    assert inert("- a|b\n  :-|-:\n").splitlines()[1] == "  :-|\\-:"
+    # Only spaces and tabs make a line blank to Markdown: a no-break space or
+    # a form feed above the row is a header.
+    for header in ("\xa0", "x\n\x0c", "x\n \u2028"):
+        assert inert(f"{header}\n:-\n`@octocat|`").splitlines()[-2] == ":\\-"
+    # A rule between paragraphs has no header above it, and stays a rule.
+    assert inert("a\n\n---\n\nb") == "a\n\n---\n\nb"
+
+
+def _longest_run(text: str) -> int:
+    return max((len(r) for r in re.findall("`+", text)), default=0)
+
+
+def test_a_span_never_needs_a_delimiter_github_will_not_read():
+    # cmark stops reading a code span's delimiter at 80 backticks: a longer one
+    # is literal text, and what it wrapped is prose.
+    assert _longest_run(code("`" * 80 + "<img src=x> @octocat")) <= 32
+    out = inert_line("https://e.vil/?" + "\\`" * 80)
+    assert _longest_run(out) <= 32 and "e.vil" not in _outside_code(out)
+    out = inert_line("` " + "`" * 80 + " <img src=x> @octocat `")
+    assert _longest_run(out) <= 32 and "@" not in _outside_code(out)
+
+
+def test_a_fence_never_needs_a_length_github_will_not_read():
+    # cmark counts a fence up to 255: a line of 255 backticks closes any longer one.
+    ticks, tildes = "`" * 255, "~" * 255
+    assert fenced("plain") == "```\nplain\n```"
+    assert fenced("a ``` b", "text") == "````text\na ``` b\n````"
+    # Tildes close only a tilde fence, so the quote is kept exactly.
+    assert fenced(ticks + "\n<img src=x>", "text") == f"~~~text\n{ticks}\n<img src=x>\n~~~"
+    # Both too long to outrun: the backticks are cut down.
+    both = fenced(f"{ticks}\n{tildes}")
+    assert both == "`" * 32 + "\n" + "`" * 31 + f"\n{tildes}\n" + "`" * 32
+    assert inert(f"~~~\n{ticks}\n<img src=x> @octocat\n~~~") == f"~~~\n{ticks}\n<img src=x> @octocat\n~~~"
+
+
+def test_a_fence_cannot_ask_for_a_viewer():
+    # GitHub renders these in an embedded viewer, and some of them follow links.
+    for viewer in ("mermaid", "Math", "geojson", "topojson", "stl"):
+        assert inert(f"```{viewer}\nx\n```") == "```\nx\n```"
+    assert inert("```python\nx\n```") == "```python\nx\n```"
+
+
+def test_a_bare_www_at_the_end_is_code():
+    # The template's full stop after it would make `www.` a link.
+    assert inert_line("every job passed, see www") == "every job passed, see `www`"
+
+
+def test_characters_that_reorder_the_line_are_dropped():
+    assert inert_line("job \u202e gnp.x \u2066 a \u200f") == "job gnp.x a"
+
+
+def test_every_line_ending_is_a_line_ending():
+    assert inert("a\r\nb\rc") == "a\nb\nc"
+    assert inert("\r\nfoo\r\n\r\n") == "foo"
+
+
 def test_markdown_that_does_nothing_is_kept():
     text = "1. **edit `src/cart.py`**: round _down_, not up\n- `tests/test_cart.py::test_total`"
     assert inert(text) == text
@@ -151,6 +216,14 @@ CASES = [
     r"GH\-12 x\@y.z \*a\* \~\~\~ C:\Users\me",
     "@acme/core/acme/app#3 GH-7#12GH-7.",
     "\ue000 \ue001",
+    "x\n:-\n`<img src=x> @octocat|`",
+    "| a | b |\n|---|---|\n| `c | d` | e |",
+    "` " + "`" * 80 + " <img src=x> @octocat `",
+    "~~~\n" + "`" * 255 + "\n@octocat\n" + "~" * 255 + "\n~~~",
+    "\x0cfoo",
+    "\rfoo\r\n\r\n",
+    "```mermaid\nx",
+    "see www",
 ]
 
 

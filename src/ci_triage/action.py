@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import shutil
 import tempfile
 import uuid
@@ -36,10 +37,9 @@ from typing import TYPE_CHECKING, Protocol
 
 from ci_triage.github import GitHubClient, load_fixture, save_fixture
 from ci_triage.models import Route, WorkflowRun, route
-from ci_triage.prose import code, inert, inert_line
+from ci_triage.prose import code, fenced, inert, inert_line
 from ci_triage.service import (
     TRIAGE_CONCLUSIONS,
-    _fence,
     comment_marker,
     decide,
     render_comment,
@@ -216,14 +216,11 @@ def render_summary(
         ev = check.evidence
         span = f"{ev.line_start}" if ev.line_start == ev.line_end else f"{ev.line_start}-{ev.line_end}"
         mark = "✅ verified" if check.ok else f"❌ **not found** — {inert_line(check.reason)}"
-        fence = _fence(ev.quote)
         lines += [
             f"**{inert_line(ev.job_name)}** · {code(f'{ev.log_path}:{span}')} · {mark}",
             f"> {inert_line(ev.why)}",
             "",
-            f"{fence}text",
-            ev.quote,
-            fence,
+            fenced(ev.quote, "text"),
             "",
         ]
     if v.suggested_fix:
@@ -324,7 +321,7 @@ def run_action(
             raise ActionError(f"{inputs.model} needs the `{key}` input (store it as a repo secret)")
     except ActionError as exc:
         annotate("error", str(exc))
-        append_summary(summary_path, f"## CI triage did not run\n\n{exc}\n")
+        append_summary(summary_path, f"## CI triage did not run\n\n{inert(str(exc))}\n")
         return 1
 
     if inputs.conclusion is not None and inputs.conclusion not in TRIAGE_CONCLUSIONS:
@@ -355,14 +352,22 @@ def run_action(
     except Exception as exc:
         message = f"triage of run {inputs.run_id} failed: {type(exc).__name__}: {exc}"
         annotate("error" if inputs.fail_on_error else "warning", message)
-        append_summary(summary_path, f"## CI triage could not finish\n\n{message}\n")
+        # An error can quote the model or an API: inert, like the verdict.
+        append_summary(summary_path, f"## CI triage could not finish\n\n{inert(message)}\n")
         write_outputs(output_path, {"status": "failed"})
         return 1 if inputs.fail_on_error else 0
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
     v = result.verdict
+    # The runner reads `::name::` at the start of a line of stdout as a command
+    # (`::set-output`, `::add-mask::`), and the verdict is the model's words
+    # about a stranger's log. Commands are switched off while it is printed,
+    # under a token nobody could have put in the log beforehand.
+    token = secrets.token_hex(16)
+    print(f"::stop-commands::{token}", flush=True)
     print(result.render(), flush=True)
+    print(f"::{token}::", flush=True)
     append_summary(
         summary_path,
         render_summary(run, result, status, reason, model=inputs.model, comment_urls=urls),

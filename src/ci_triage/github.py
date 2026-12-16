@@ -349,7 +349,12 @@ class GitHubClient:
         return [p["number"] for p in pulls if p.get("state") == "open"]
 
     def find_comment(self, owner: str, repo: str, number: int, marker: str) -> int | None:
-        """The id of the comment on a PR carrying `marker`, if there is one."""
+        """The id of the comment on a PR that opens with `marker`, if there is one.
+
+        Opens with, not contains: a log can print any marker, and a quote of it
+        sits in the middle of the comment about that run. Matched anywhere, a
+        delegation's note would then overwrite the diagnosis it found there.
+        """
         page = 1
         while True:
             comments = self._get(
@@ -357,7 +362,7 @@ class GitHubClient:
                 params={"per_page": 100, "page": page},
             ).json()
             for c in comments:
-                if marker in (c.get("body") or ""):
+                if (c.get("body") or "").lstrip().startswith(marker):
                     return int(c["id"])
             if len(comments) < 100:
                 return None

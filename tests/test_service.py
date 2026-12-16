@@ -36,12 +36,12 @@ from ci_triage.models import (
 from ci_triage.service import (
     ReviewConflict,
     Settings,
-    _fence,
     approve,
     comment_marker,
     create_app,
     decide,
     render_comment,
+    render_fix_pr,
     render_note,
     verify_signature,
 )
@@ -377,8 +377,6 @@ def test_comment_explains_how_the_verdict_was_reached():
 
 
 def test_a_quote_containing_backticks_cannot_break_out_of_its_fence():
-    assert _fence("plain") == "```"
-    assert _fence("a ``` b") == "````"
     verdict = _result().verdict
     ev = verdict.evidence[0].model_copy(update={"quote": "```\n## injected heading"})
     body = render_comment(
@@ -386,6 +384,18 @@ def test_a_quote_containing_backticks_cannot_break_out_of_its_fence():
         verdict.model_copy(update={"evidence": [ev]}),
     )
     assert "````text\n```\n## injected heading\n````" in body
+
+
+def test_a_quote_cannot_close_its_fence_with_255_backticks():
+    # cmark reads a fence up to 255 long, so no backtick fence outruns that line.
+    quote = "`" * 255 + "\n<img src=x> @octocat"
+    verdict = _result().verdict
+    ev = verdict.evidence[0].model_copy(update={"quote": quote})
+    body = render_comment(
+        WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text()),
+        verdict.model_copy(update={"evidence": [ev]}),
+    )
+    assert f"~~~text\n{quote}\n~~~" in body
 
 
 # -- what the model wrote, made inert ----------------------------------------
@@ -436,13 +446,25 @@ def test_a_cited_name_cannot_leave_its_code_span():
     assert "``2_build `@octocat`.txt``" in render_comment(run, _hostile())
 
 
-def test_a_reviewers_edit_is_posted_as_written():
+def test_a_reviewers_edit_is_inert_too():
+    # An edit starts from the model's words: a reviewer who fixes a typo in a
+    # summary has not vouched for the mention already sitting in it.
     run = WorkflowRun.model_validate_json((FIXTURE / "run.json").read_text())
-    edit = VerdictEdit(summary="cc @octocat: this is #12 again")
+    edit = VerdictEdit(summary=HOSTILE + ".", suggested_fix="ask @octocat")
     body = render_comment(run, _hostile(), approved_by="yosr", edit=edit)
-    assert "cc @octocat: this is #12 again" in body
-    # What the reviewer did not touch is still the model's, and still inert.
-    assert "ping @octocat" not in body and "after review by @yosr" in body
+    prose = _outside_code(body)
+    assert prose.count("@") == 1 and "after review by @yosr" in prose
+    assert "who edited its summary and suggested fix" in prose
+
+
+def test_the_draft_pr_for_a_fix_is_inert():
+    body = render_fix_pr(4, ["build @octocat", "test acme/app#12"], "x`@octocat`y",
+                         "<!-- ci-triage delegation:7 -->")
+    prose = _outside_code(body)
+    assert "@" not in prose and "#12" not in prose
+    assert "failing CI on #4" in prose and body.endswith("<!-- ci-triage delegation:7 -->")
+    assert "``x`@octocat`y``" in body
+    assert "(none recorded)" in render_fix_pr(4, [], "b", "<!-- m -->")
 
 
 def test_a_plan_in_a_delegation_note_is_inert():

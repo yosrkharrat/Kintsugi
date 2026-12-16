@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from ci_triage.github import log_path_for_job, parse_run_ref
+from ci_triage.github import GitHubClient, log_path_for_job, parse_run_ref
 from ci_triage.models import Job
 
 REAL = Path("fixtures/pydantic__35411255497")
@@ -103,3 +103,20 @@ def test_every_failed_job_in_a_real_matrix_fixture_resolves_to_a_log():
     assert failed, "fixture should contain failed jobs"
     unresolved = [j.name for j in failed if log_path_for_job(REAL, j) is None]
     assert not unresolved, f"{len(unresolved)} failed job(s) have no log: {unresolved[:3]}"
+
+
+def test_a_marker_counts_only_at_the_top_of_a_comment():
+    """A log can print another comment's marker, and a quote of it lands in the
+    middle of ours. Only the first line is where the service writes one."""
+    from types import SimpleNamespace
+
+    marker = "<!-- ci-triage delegation:7 -->"
+    comments = [
+        {"id": 1, "body": f"<!-- ci-triage run:7 -->\n### CI triage\n```text\n{marker}\n```"},
+        {"id": 2, "body": f"{marker}\n### ci-triage fix: handed to Claude"},
+    ]
+    client = GitHubClient("t")
+    client._get = lambda path, **kw: SimpleNamespace(json=lambda: comments)  # type: ignore[method-assign]
+    assert client.find_comment("o", "r", 4, marker) == 2
+    assert client.find_comment("o", "r", 4, "<!-- ci-triage run:7 -->") == 1
+    assert client.find_comment("o", "r", 4, "<!-- ci-triage run:8 -->") is None

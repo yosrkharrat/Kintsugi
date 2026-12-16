@@ -270,6 +270,30 @@ def test_the_job_summary_is_inert():
     assert "yosrkharrat/CI-triage-agent" in prose  # and the open fence did not eat the footer
 
 
+def test_the_verdict_printed_to_the_log_cannot_issue_workflow_commands(env, capsys):
+    # The runner reads `::name::` at the start of a stdout line as a command.
+    result = _result()
+    hostile = result.verdict.model_copy(update={"summary": "x\n::set-output name=category::flaky"})
+    backend = FakeBackend(TriageResult(hostile, result.route, result.route_reason, result.checks))
+    assert run_action(env, backend) == 0
+    lines = capsys.readouterr().out.splitlines()
+    stop = next(i for i, line in enumerate(lines) if line.startswith("::stop-commands::"))
+    token = lines[stop].removeprefix("::stop-commands::")
+    resume = lines.index(f"::{token}::")
+    assert len(token) >= 32
+    hostile_lines = [i for i, line in enumerate(lines) if line.startswith("::set-output")]
+    assert hostile_lines and all(stop < i < resume for i in hostile_lines)
+    # The closing notice carries the summary too, as one escaped line.
+    assert any(line.startswith("::notice") and "%0A::set-output" in line for line in lines)
+
+
+def test_a_failure_written_to_the_summary_is_inert(env):
+    backend = FakeBackend(RuntimeError("the model said @octocat <img src=x> [x](https://e.vil)"))
+    assert run_action(env, backend) == 0
+    summary = _summary(env)
+    assert "`@octocat`" in summary and "<img" not in summary and "`https://e.vil`" in summary
+
+
 def test_multi_line_outputs_survive_the_round_trip(tmp_path):
     path = tmp_path / "out"
     write_outputs(str(path), {"summary": "line one\nline two", "x": "1"})
