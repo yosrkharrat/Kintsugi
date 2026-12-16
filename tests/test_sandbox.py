@@ -153,6 +153,7 @@ def test_make_sandbox():
 
 
 @pytest.mark.skipif(shutil.which("docker") is None, reason="docker not installed")
+@pytest.mark.timeout(900)  # pulls python:3.12 the first time
 def test_reproduces_inside_a_real_container(repo):
     url, sha = repo
     src = url.removeprefix("file://")
