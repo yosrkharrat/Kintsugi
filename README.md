@@ -175,9 +175,11 @@ against a baseline taken first:
   what determinism cost.
 - **Design** ([docs/system-design.md](docs/system-design.md),
   [ADRs](docs/adr/README.md), [failure log](docs/failure-log.md)).
-- **Regression gate** ([`gate.py`](src/ci_triage/gate.py)): CI scores the
-  corpus and fails when the citation rate drops by more than noise can
-  explain. Traces go to Langfuse or any OTLP backend.
+- **Regression gate** ([`gate.py`](src/ci_triage/gate.py)): fails a change
+  when the citation rate drops by more than noise can explain. The CI job
+  [scores committed verdicts](#the-regression-gate), with no model call. It is
+  switched off until the corpus is published. Traces go to Langfuse or any
+  OTLP backend.
 - **Deployment** ([infra/](infra/README.md)): Terraform for GCP in two
   shapes. The default fits GCP's free tier (~$3–5 a month): Temporal and the
   worker on one e2-micro VM, the webhook intake on Cloud Run. The managed shape
@@ -217,6 +219,8 @@ ci-triage triage <fixture>    run the agent, print and check its verdict
 ci-triage plan <fixture>      plan the fix for that verdict, and check the plan
 ci-triage label <fixture>     record human ground truth for the eval set
 ci-triage eval                score the agent over the whole corpus
+ci-triage gate <report>       fail if citations got significantly worse
+ci-triage baseline            record a finished sweep as what the gate compares with
 ci-triage serve               triage live runs as GitHub reports them
 ci-triage review              approve or reject what the service would not post
 ci-triage reproduce <fixture> rerun the failure in a sandbox, and try a patch on it
@@ -313,6 +317,32 @@ queue now has a way out.
 Six 20b fixtures fail with a 413: its free tier allows 8k tokens a minute, and
 a multi-turn triage of a large log outgrows that before it outgrows the daily
 cap.
+
+### The regression gate
+
+The verdicts of the baseline sweep are in git
+([`regression/verdicts/`](regression/verdicts/)), each filed under a hash of
+everything the model was shown. CI scores them against the logs again, for free:
+
+```bash
+CI_TRIAGE_CACHE=regression/verdicts uv run ci-triage eval --cached-only \
+    --model openrouter:openai/gpt-oss-120b --json gate-report.json
+uv run ci-triage gate gate-report.json
+```
+
+Change the prompt, the excerpts or a tool's limits and no verdict is found
+under the new hashes, so the gate fails with "only 0 fixtures answered". The
+way out is a new sweep, committed with the change:
+
+```bash
+uv run ci-triage eval --model openrouter:openai/gpt-oss-120b      # paid, about $0.13
+uv run ci-triage baseline --model openrouter:openai/gpt-oss-120b  # free: report, verdicts, entry
+```
+
+The CI job needs the captured logs, which are not in git. It is skipped until
+the repository variable `CI_TRIAGE_CORPUS_RELEASE` names a release with a
+`corpus.tar.gz` of `fixtures/`. [ADR 0005](docs/adr/0005-regression-gate-on-confidence-interval.md)
+says what the gate does and does not show.
 
 ### What this corpus can and cannot teach
 

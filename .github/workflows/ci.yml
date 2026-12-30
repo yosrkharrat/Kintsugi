@@ -66,23 +66,29 @@ jobs:
       - run: terraform init -backend=false -input=false
       - run: terraform validate
 
-  # The regression gate: score the corpus and fail if citations got worse
-  # (src/ci_triage/gate.py). Verdicts are cached under a hash of everything the
-  # model sees, and the cache is restored here, so a PR that leaves the prompt,
-  # the log reduction and the model alone costs nothing; one that changes them
-  # pays for exactly the fixtures it changed. Skipped until the corpus bucket
-  # and a model key are configured, and on fork PRs, which get neither.
+  # The regression gate: score the committed verdicts against the corpus and fail
+  # if citations got worse (src/ci_triage/gate.py). Nothing here calls a model
+  # or a cloud. The answers are the baseline sweep's, in regression/verdicts/,
+  # filed under a hash of everything the model is shown. A change that leaves
+  # the prompt, the log reduction and the tools' limits alone is scored in a
+  # minute for free. One that touches them finds no answers and fails with
+  # "only 0 fixtures answered", until its author sweeps again and commits what
+  # `ci-triage baseline` writes.
+  #
+  # Skipped until the repository variable CI_TRIAGE_CORPUS_RELEASE names the
+  # release that holds the corpus, as an asset called corpus.tar.gz.
+  #
+  # A pull request from a fork needs no secret here: the built-in token is
+  # read-only and enough. But GitHub is not expected to show a fork's run this
+  # repository's variables, any more than its secrets, and then the job is
+  # skipped, and only runs once the change is on main. Writing the tag into this
+  # file instead of a variable is what would gate forks too.
   regression-gate:
-    if: >-
-      vars.CI_TRIAGE_CORPUS_BUCKET != '' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+    if: vars.CI_TRIAGE_CORPUS_RELEASE != ''
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write   # read the corpus bucket via OIDC; no key in secrets
     env:
-      GATE_MODEL: ${{ vars.CI_TRIAGE_GATE_MODEL || 'groq:openai/gpt-oss-120b' }}
+      GATE_MODEL: ${{ vars.CI_TRIAGE_GATE_MODEL || 'openrouter:openai/gpt-oss-120b' }}
+      CI_TRIAGE_CACHE: regression/verdicts
     steps:
       - uses: actions/checkout@v4
 
@@ -92,43 +98,26 @@ jobs:
 
       - run: uv sync --locked
 
-      - uses: google-github-actions/auth@v2
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-
-      - uses: google-github-actions/setup-gcloud@v2
-
+      # The labels, and the one run kept whole in git, are also in the archive.
+      # Git's copies win: they are the ones a pull request can change. `._*` are
+      # the attribute files macOS tar adds, which Linux would unpack among the logs.
       - name: Fetch the corpus
-        run: gcloud storage cat "gs://${{ vars.CI_TRIAGE_CORPUS_BUCKET }}/corpus.tar.gz" | tar xz
-
-      # Keyed on the commit so every run saves what it paid for; restored from
-      # the newest entry of any earlier commit. Saved below even when the gate
-      # fails: a sweep cut short by a quota resumes from there instead of
-      # paying for the same fixtures again.
-      - uses: actions/cache/restore@v4
-        with:
-          path: .triage-cache
-          key: triage-cache-${{ github.sha }}
-          restore-keys: triage-cache-
-
-      # A key of its own (GATE_*) keeps a cold-cache sweep from spending the
-      # live service's daily quota; without one, the repo's GROQ_API_KEY is used.
-      - name: Score the corpus
         env:
-          GROQ_API_KEY: ${{ secrets.GATE_GROQ_API_KEY || secrets.GROQ_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.GATE_ANTHROPIC_API_KEY }}
-        # Exit code 2 means the sweep stopped early; the gate judges that.
-        run: uv run ci-triage eval --model "$GATE_MODEL" --json gate-report.json || test $? -eq 2
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ vars.CI_TRIAGE_CORPUS_RELEASE }}
+        run: |
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" \
+            --pattern corpus.tar.gz --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/corpus.tar.gz" --exclude '._*' fixtures
+          rm "$RUNNER_TEMP/corpus.tar.gz"
+          git checkout -- fixtures
+
+      - name: Score the corpus
+        run: uv run ci-triage eval --cached-only --model "$GATE_MODEL" --json gate-report.json
 
       - name: Gate
         shell: bash   # -o pipefail: the gate's exit code, not tee's
         run: uv run ci-triage gate gate-report.json --model "$GATE_MODEL" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: .triage-cache
-          key: triage-cache-${{ github.sha }}
 
       - uses: actions/upload-artifact@v4
         if: always()
