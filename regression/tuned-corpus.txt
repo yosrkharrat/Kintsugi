@@ -1,0 +1,52 @@
+# The 43 captured runs the agent was tuned on: the fixtures of
+# reports/eval-openrouter-gpt-oss-120b-2026-12-14.json.
+#
+# The prompt, the excerpt anchors and the repair hints were written while
+# reading failures from these, so `ci-triage first-contact` refuses them. A run
+# is recognised by the GitHub run id after the `__`, not by its folder's name.
+#
+# The list is closed. A run captured later is scored once by first-contact, and
+# its line in reports/first-contact.jsonl is what keeps it from a second score.
+airflow__32529760720
+black__34987498448
+black__34987498453
+black__34987498587
+core__35489352701
+core__35499654396
+core__35505915015
+fastapi__35503211274
+fastapi__35503211282
+fastapi__35503857223
+httpx__35071320524
+langchain__34329491939
+langchain__34503536672
+langchain__34531198857
+pandas__35489338041
+pandas__35496694897
+pandas__35499323117
+poetry__35343948952
+poetry__35364542297
+poetry__35455975872
+polars__35498835979
+polars__35499202405
+polars__35501439993
+prefect__33784290671
+prefect__33784333154
+prefect__33832652720
+pydantic-ai__35441580741
+pydantic-ai__35453419958
+pydantic-ai__35495282377
+pydantic__35248454086
+pydantic__35411255497
+pydantic__35499357639
+ruff__35431390053
+ruff__35496013565
+ruff__35496014017
+scikit-learn__35408108521
+scikit-learn__35425065902
+scikit-learn__35491264734
+sweep__30005314760
+sweep__30005725094
+uv__35371185310
+uv__35371954060
+uv__35372848757

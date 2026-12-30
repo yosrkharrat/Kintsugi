@@ -146,7 +146,9 @@ each activity, and pydantic-ai's spans (model, tokens, tool calls) nest under
 (ADR 0008). The eval gate in CI fails a change whose citation rate drops
 significantly below the committed baseline (ADR 0005). Every span, eval report
 and gate result names the agent it came from: a hash of the prompt, tool
-schemas and loop limits, and the commit (ADR 0014). The agent keeps no memory
+schemas and loop limits, and the commit (ADR 0014). The gate's corpus is the one
+the agent was tuned on; `ci-triage first-contact` keeps the out-of-sample rate
+apart, one score per newly captured run. The agent keeps no memory
 of its own between runs; it changes only through a reviewed release.
 
 ## Capacity

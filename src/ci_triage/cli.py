@@ -7,6 +7,7 @@
     ci-triage plan <fixture>       plan the fix for a diagnosed run, and check the plan
     ci-triage label <fixture>      record human ground truth for the eval set
     ci-triage eval                 score the agent over the whole corpus
+    ci-triage first-contact        score a new run once, before it is tuned on
     ci-triage ls                   list fixtures and their labels
     ci-triage backfill             add history.json to older fixtures
     ci-triage serve                run the webhook service for live runs
@@ -462,6 +463,57 @@ def list_fixtures() -> None:
     if counts:
         spread = "  ".join(f"{k}={v}" for k, v in sorted(counts.items()))
         console.print(f"\nlabelled: {sum(counts.values())}   {spread}")
+
+
+@app.command("first-contact")
+def first_contact_cmd(
+    fixtures: list[str] = typer.Argument(None, help="Newly captured runs; omit to print the rate"),
+    model: str | None = typer.Option(None, "--model", "-m", help="Provider:model to score"),
+) -> None:
+    """Score a newly captured run once, before anything is tuned on it.
+
+    Appends the score to reports/first-contact.jsonl and prints the citation
+    rate over that file, the out-of-sample one. Refuses, before calling the
+    model, a run of the tuned corpus, one already in the file, and one this
+    model has a cached verdict for. See src/ci_triage/first_contact.py.
+    """
+    load_dotenv(".env.local")
+    load_dotenv(".env")
+    os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
+    from pydantic_ai.exceptions import AgentRunError, UserError
+
+    from ci_triage.agent import MODEL
+    from ci_triage.first_contact import (
+        Refused,
+        check_first_contact,
+        load_contacts,
+        render,
+        score_first_contact,
+    )
+
+    chosen = model or MODEL
+    paths = [_resolve(f) for f in fixtures or ()]
+    try:
+        # All of them before the first is paid for.
+        for path in paths:
+            check_first_contact(path, model=chosen)
+        for path in paths:
+            c = score_first_contact(path, model=chosen)
+            (first, of), (after, cited) = c.first_try, c.repaired
+            console.print(
+                f"{c.fixture}: " + (c.error or f"first answer {first}/{of}, after repair {after}/{cited}"),
+                highlight=False, markup=False,
+            )
+        report = render(load_contacts())
+    except Refused as exc:
+        console.print(f"refused: {exc}", style="red", highlight=False, markup=False, soft_wrap=True)
+        raise typer.Exit(1) from None
+    except (AgentRunError, UserError) as exc:
+        console.print(f"{path.name}: {exc}", style="red", highlight=False, markup=False)
+        console.print("the provider's failure, not a score: nothing recorded, so it can be tried again")
+        raise typer.Exit(2) from None
+    console.print(report, highlight=False, markup=False, soft_wrap=True)
 
 
 #: GitHub discards Actions logs after ~90 days. A run older than that yields a

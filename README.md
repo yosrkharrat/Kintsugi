@@ -217,6 +217,7 @@ ci-triage triage <fixture>    run the agent, print and check its verdict
 ci-triage plan <fixture>      plan the fix for that verdict, and check the plan
 ci-triage label <fixture>     record human ground truth for the eval set
 ci-triage eval                score the agent over the whole corpus
+ci-triage first-contact       score a new run once, before it is tuned on
 ci-triage serve               triage live runs as GitHub reports them
 ci-triage review              approve or reject what the service would not post
 ci-triage reproduce <fixture> rerun the failure in a sandbox, and try a patch on it
@@ -284,6 +285,29 @@ way a free-tier sweep ends — resumes for the price of what it never reached, a
 tightening the evidence check or moving the confidence threshold re-scores every
 verdict already paid for without spending anything. The threshold sweep in the
 report is re-derived from stored verdicts for exactly that reason.
+
+### First contact
+
+The prompt, the excerpt anchors and the repair hints were written while reading
+failures from the 43 captured runs, so a rate over those runs is in-sample. A
+run captured later is scored once, before anyone reads its log or its verdict:
+
+```bash
+uv run ci-triage first-contact <fixture>  # ask the model, append the score
+uv run ci-triage first-contact            # the rate so far, with its interval
+```
+
+Each score is one line in `reports/first-contact.jsonl`, committed and never
+rewritten: the model, the prompt and code versions, and how many citations held
+in the first answer and after repair. The command refuses the 43 runs
+(`regression/tuned-corpus.txt`), a run that already has a line, and a run the
+model has a cached verdict for, under any prompt. A run on which the agent gives
+no verdict is recorded with its error; a quota or an outage is not a score, and
+the run can be tried again. Once it has its line, a run joins the corpus and may
+be tuned on like the rest.
+
+`ci-triage eval` with no names scores everything in `fixtures/`, new captures
+included, and that uses up their first contact. Score them here first.
 
 ### Where the numbers stand
 
