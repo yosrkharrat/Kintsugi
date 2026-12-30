@@ -8,7 +8,9 @@ bought measured by a failure harness that runs unchanged against both.
 
 Status: running locally against the Temporal dev server, and measured. All
 eight failure scenarios hold on Temporal; three of them broke or stalled on
-the SQLite service. Not deployed yet (see [infra/](infra/README.md)).
+the SQLite service. Not deployed yet (see [infra/](infra/README.md)). The SQLite
+service stays as v1 and as the baseline measured against here, frozen: new
+features go to Temporal only ([ADR 0016](docs/adr/0016-freeze-the-sqlite-engine.md)).
 
 ## What moved where
 
@@ -185,7 +187,7 @@ approvals, pushes, closed PRs and deadlines. Here nothing polls:
 
 What decides "fixed" did not move, and is not copied: eligibility and the
 brief (`delegate.py`), the planner, and the judgement of a fix-branch run and
-of the fix workflow (`service.judge_fix_run`, `service.fix_workflow_outcome`)
+of the fix workflow (`fixrun.judge_fix_run`, `fixrun.fix_workflow_outcome`)
 are the functions the SQLite engine calls.
 
 Two things are weaker than they could be. A missed `pull_request` webhook
