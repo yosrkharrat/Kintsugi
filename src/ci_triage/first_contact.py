@@ -15,7 +15,8 @@ run, and never rewritten. A run is refused when:
 2. it already has a line, from whichever model: the file holds the first score
    the run ever got;
 3. the verdict cache holds an answer from this model on it, under this prompt or
-   an earlier one (`agent.ever_answered`).
+   an earlier one (`agent.ever_answered`; older verdicts are an exception, see
+   the end).
 
 Runs are compared by GitHub run id, so renaming a fixture changes nothing.
 
@@ -26,16 +27,30 @@ Runs are compared by GitHub run id, so renaming a fixture changes nothing.
   on this run, so it is recorded, with the error and no citations. Leaving it
   out would let a run be asked again until it answers, and the file would then
   hold only the runs that go well.
-* *The provider's*: a quota, an outage, a refused key, or a first request that
-  got no answer. That says nothing about the agent, so nothing is recorded and
-  the run can be tried again.
+* *The provider's*: a quota, an outage, a refused key, a response that is not a
+  completion, or a first request that got no answer. That says nothing about the
+  agent, so nothing is recorded and the run can be tried again.
 
-What the rules cannot see: a verdict in another checkout's cache or a deleted
-one, and a person who read the log before the score was taken.
+The same line is drawn when a citation repair is cut short. If the agent did it,
+its first answer stands as its repaired one too. If the provider did, there is
+no telling what the repair would have given, so the first answer is dropped with
+it, from the cache as well, and the run can be tried again.
+
+What the rules cannot see:
+
+* a verdict in another checkout's cache or a deleted one;
+* a verdict stored before 2026-12-30, once the prompt has changed. It does not
+  name its run, so it is recognised only while the prompt is the one it was
+  given under;
+* a run the agent already failed on through `eval`, `triage` or the dashboard.
+  Only verdicts are cached, so that failure leaves no trace and the run can
+  still get a clean first score;
+* a person who read the log before the score was taken.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -43,6 +58,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic_ai.exceptions import (
     AgentRunError,
+    IncompleteToolCall,
     ModelHTTPError,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
@@ -142,13 +158,21 @@ def check_first_contact(
     return fixture
 
 
-def _agents_own(exc: AgentRunError) -> bool:
-    """Whether a run that gave no verdict failed by the agent's doing."""
+#: How pydantic-ai words exhausted retries, of the verdict and of any one tool.
+#: It raises the same type for a response body that is not a completion, and
+#: only the message tells them apart.
+_OUT_OF_RETRIES = re.compile(r"Exceeded maximum output retries|Tool .+ exceeded max retries")
+
+
+def _agents_own(exc: Exception) -> bool:
+    """Whether what ended a run, or cut its repair short, was the agent's doing."""
     if isinstance(exc, ModelHTTPError) and exc.status_code != _TOO_LARGE:
         # Past the 413, this is true only of a tool call the provider could not
         # parse: the model answered, unusably.
         return _worth_another_attempt(exc)
-    if isinstance(exc, ModelHTTPError | UnexpectedModelBehavior | UsageLimitExceeded):
+    if isinstance(exc, UnexpectedModelBehavior) and not isinstance(exc, IncompleteToolCall):
+        return _OUT_OF_RETRIES.match(exc.message) is not None
+    if isinstance(exc, ModelHTTPError | IncompleteToolCall | UsageLimitExceeded):
         return spent_on(exc) is not None
     return False
 
@@ -183,7 +207,7 @@ def score_first_contact(
     try:
         # The cache was just checked and holds nothing to serve. The verdict is
         # still stored in it, so a later eval reads this one for free.
-        result = triage(path, model=model, cache=False)
+        result = triage(path, model=model, cache=False, keep_first=_agents_own)
     except AgentRunError as exc:
         if not _agents_own(exc):
             raise

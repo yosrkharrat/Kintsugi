@@ -13,7 +13,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+from pydantic_ai.exceptions import (
+    ContentFilterError,
+    ModelAPIError,
+    ModelHTTPError,
+    UnexpectedModelBehavior,
+)
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 from typer.testing import CliRunner
@@ -80,6 +85,8 @@ class Bench:
         self.calls += 1
         if isinstance(step, Exception):
             raise step
+        if isinstance(step, ModelResponse):
+            return step
         if isinstance(step, str):
             return ModelResponse(parts=[TextPart(step)])
         if "tool" in step:
@@ -252,6 +259,29 @@ def test_an_agent_that_never_gives_a_verdict_has_been_scored(bench):
     _refused(bench, path, "never replaced")
 
 
+#: What a real client raises for a 200 whose body is not a completion.
+MALFORMED = UnexpectedModelBehavior(
+    "Invalid response from openrouter chat completions endpoint, expected JSON data", "<html>"
+)
+#: A tool call cut off by the output token limit.
+CUT_OFF = ModelResponse(parts=[ToolCallPart("get_logs", '{"job')], finish_reason="length")
+
+
+@pytest.mark.parametrize(
+    ("script", "error"),
+    [
+        ([{"tool": "no_such_tool"}], "max retries"),
+        ([CUT_OFF], "IncompleteToolCall"),
+    ],
+    ids=["one tool's retries", "incomplete tool call"],
+)
+def test_a_tool_call_the_agent_never_gets_right_is_its_score(bench, script, error):
+    """pydantic-ai's own exceptions, so a change of their wording shows here."""
+    bench.script = script
+    c = bench.score(bench.capture())
+    assert c.every_citation_held is None and error in (c.error or "")
+
+
 @pytest.mark.parametrize(
     "script",
     [
@@ -275,18 +305,44 @@ def test_a_provider_error_the_agent_caused_is_its_score(bench, script):
         [{"tool": "get_logs"}, _http(503)],
         [_http(413)],
         [ModelAPIError(MODEL, "connection reset")],
+        [{"tool": "get_logs"}, MALFORMED],
+        [{"tool": "get_logs"}, ContentFilterError("Content filter triggered.")],
+        [_answer(off=True), _http(429)],
+        [_answer(off=True), _http(503)],
+        [_answer(off=True), ModelAPIError(MODEL, "connection reset")],
+        [_answer(off=True), MALFORMED],
     ],
-    ids=["quota", "quota midway", "bad key", "outage midway", "never read", "no connection"],
+    ids=[
+        "quota", "quota midway", "bad key", "outage midway", "never read", "no connection",
+        "malformed response midway", "content filter midway", "quota during repair",
+        "outage during repair", "no connection during repair", "malformed response during repair",
+    ],
 )
 def test_a_failure_of_the_provider_is_not_a_score(bench, script):
     bench.script = script
     path = bench.capture()
-    with pytest.raises(ModelAPIError):
+    with pytest.raises(type(script[-1])) as failed:
         bench.score(path)
+    assert failed.value is script[-1]
     assert not bench.ledger.exists()
+    assert not list(agent_mod.CACHE_DIR.glob("*.json")), "a verdict was left to refuse the retry"
 
     bench.script, bench.calls = [_answer()], 0
-    assert bench.score(path).answered, "the run should still be open"
+    c = bench.score(path)
+    assert c.answered and c.first_try == (1, 1), "the run should still be open"
+
+
+@pytest.mark.parametrize(
+    "last", [_http(413), _http(400, "tool_use_failed"), "I would rather talk about it"],
+    ids=["outgrew the request cap", "unparseable tool call", "no more verdicts"],
+)
+def test_a_repair_the_agent_cut_short_leaves_its_first_answer_as_the_score(bench, last):
+    bench.script = [_answer(off=True), last]
+    path = bench.capture()
+    c = bench.score(path)
+    assert (c.first_try, c.repaired, c.every_citation_held) == ((0, 1), (0, 1), False)
+    assert c.error is None
+    assert agent_mod.is_answered(path, model=MODEL)
 
 
 # -- the number ------------------------------------------------------------
@@ -373,9 +429,13 @@ def test_the_command_pays_for_nothing_when_one_run_is_refused(bench, monkeypatch
     assert bench.calls == 0 and not bench.ledger.exists()
 
 
-def test_the_command_says_a_provider_failure_was_not_recorded(bench, monkeypatch):
+@pytest.mark.parametrize(
+    "script", [[_http(429)], [_answer(off=True), _http(429)], [{"tool": "get_logs"}, MALFORMED]],
+    ids=["quota", "quota during repair", "malformed response"],
+)
+def test_the_command_says_a_provider_failure_was_not_recorded(bench, monkeypatch, script):
     monkeypatch.setattr(cli, "load_dotenv", lambda *a, **k: False)
-    bench.script = [_http(429)]
+    bench.script = script
     bench.capture()
     monkeypatch.chdir(bench.tmp)
     done = CliRunner().invoke(cli.app, ["first-contact", "sweep__990001", "-m", MODEL])

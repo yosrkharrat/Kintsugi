@@ -202,6 +202,33 @@ def test_a_repair_turn_that_fails_keeps_the_answer_already_given(tmp_path, monke
     assert len(calls) == 2  # not restarted from scratch either
 
 
+@pytest.mark.parametrize("status", [429, 503])
+def test_an_outage_during_repair_still_serves_and_caches_the_first_answer(
+    tmp_path, monkeypatch, status
+):
+    """What every caller but `first-contact` relies on. That one passes
+    `keep_first` to be asked; nobody else is."""
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    monkeypatch.setattr(agent_mod, "CACHE_DIR", tmp_path)
+    first = _verdict(_citation(TriageContext(FIXTURE), shift=1))
+    calls: list[int] = []
+
+    def model(messages, info):
+        calls.append(1)
+        if len(calls) == 1:
+            return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, first)])
+        raise ModelHTTPError(status, "test:model", None)
+
+    real = agent_mod.build_agent
+    monkeypatch.setattr(agent_mod, "build_agent", lambda *a, **kw: real(FunctionModel(model)))
+    result, again = triage(FIXTURE), triage(FIXTURE)
+
+    assert result.verdict == again.verdict == Verdict.model_validate(first)
+    assert (result.cached, again.cached) == (False, True)
+    assert len(calls) == 2
+
+
 def test_a_quote_carrying_its_line_number_is_still_found_when_the_line_is_wrong():
     """langchain__34503536672 on 2026-12-13: `520 | WARNING ...` for a line at
     512. With the number left in, the text was searched for as written, never

@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -977,6 +978,7 @@ def triage(
     trace: bool = False,
     cache: bool = True,
     sandbox: Sandbox | None = None,
+    keep_first: Callable[[Exception], bool] | None = None,
 ) -> TriageResult:
     """Triage one captured run end to end.
 
@@ -985,6 +987,11 @@ def triage(
     threshold or tightening `verify_evidence` re-scores every run already
     answered, for free. That split matters on a free tier: the expensive half is
     the half that does not change when you improve the cheap half.
+
+    When a citation repair is cut short, the model's first verdict is returned
+    and cached. A caller that has to know passes `keep_first`: it is given the
+    exception that cut the repair short, and answers whether the first verdict
+    stands. If not, that exception is raised and nothing is cached.
     """
     ctx = TriageContext(Path(fixture), max_lines=max_lines, sandbox=sandbox)
     if trace:
@@ -1024,17 +1031,19 @@ def triage(
                     )
                 except Exception as exc:
                     spent = _add(spent, _usage_of(messages))
+                    setattr(exc, SPENT_ATTR, spent)
                     # A repair turn re-sends the whole conversation plus the
                     # answer being repaired, which is what pushes a run over a
                     # per-request cap that its first answer fitted under. The
                     # repair is an offer, never a risk: if it fails, the answer
                     # the model already gave stands, and is held as before.
                     if isinstance(ctx.first_verdict, Verdict):
+                        if keep_first is not None and not keep_first(exc):
+                            raise
                         fallback: Verdict | None = ctx.first_verdict
                         break
                     if attempt < RUN_ATTEMPTS and _worth_another_attempt(exc):
                         continue
-                    setattr(exc, SPENT_ATTR, spent)
                     raise
             fallback = None
             break
