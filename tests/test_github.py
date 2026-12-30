@@ -8,7 +8,7 @@ the naming rules so that failure mode cannot come back unnoticed.
 import json
 import os
 import time
-from datetime import UTC, datetime
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -231,26 +231,27 @@ IN_2100 = 4102444800
 SECONDARY = {"errors": [{"message": "You have exceeded a secondary rate limit."}]}
 
 
-@pytest.mark.parametrize(("answer", "seconds"), [
-    (httpx.Response(403, headers={"retry-after": "30"}), 30),
+@pytest.mark.parametrize(("answer", "back_at"), [
+    (httpx.Response(403, headers={"retry-after": "30"}), lambda now: now + 30),
     # GraphQL also reports its limits as errors inside a 200.
     (httpx.Response(200, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(IN_2100)},
                     json={"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}),
-     IN_2100 - time.time()),
-    (httpx.Response(200, headers={"retry-after": "30"}, json=SECONDARY), 30),
+     lambda now: IN_2100),
+    (httpx.Response(200, headers={"retry-after": "30"}, json=SECONDARY),
+     lambda now: now + 30),
     # The hourly quota is not what ran out, so its reset is not the time to wait for.
     (httpx.Response(200, headers={"x-ratelimit-remaining": "4000", "x-ratelimit-reset": str(IN_2100)},
-                    json=SECONDARY), 60),
+                    json=SECONDARY), lambda now: now + 60),
 ])
 def test_a_rate_limit_while_asking_who_we_are_says_when_to_come_back(
-    answer: httpx.Response, seconds: float
+    answer: httpx.Response, back_at: Callable[[float], float]
 ):
     """The service defers a rate-limited run to the reset instead of failing it."""
     pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), viewer=answer)
+    asked_at = time.time()
     with pytest.raises(RateLimited) as limited:
         pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
-    wait = (limited.value.reset - datetime.now(UTC)).total_seconds()
-    assert wait == pytest.approx(seconds, abs=20)
+    assert limited.value.reset.timestamp() == pytest.approx(back_at(asked_at), rel=0, abs=5)
     assert pr.writes == []
 
 
