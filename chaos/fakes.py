@@ -31,6 +31,8 @@ from starlette.routing import Route
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "sweep__30005725094"
 OWNER, REPO = "acme", "widgets"
+#: The account the service's token belongs to: every comment here is its own.
+SERVICE_ACCOUNT = 1
 FIRST_RUN_ID = 7_000_000_000
 
 #: The two citations a verdict on this fixture's log can rest on. Both are
@@ -207,6 +209,8 @@ class FakeGitHub:
         if parts[:3] != prefix:
             if parts[:1] == ["_blob"]:
                 return Response(self._zip, media_type="application/zip")
+            if parts == ["graphql"]:  # the service asks one thing here: who am I
+                return JSONResponse({"data": {"viewer": {"databaseId": SERVICE_ACCOUNT}}})
             return JSONResponse({"message": f"fake: no route for {path}"}, 404)
         rest = parts[3:]
 
@@ -236,7 +240,8 @@ class FakeGitHub:
             pr = int(rest[1])
             if method == "GET":
                 with self._lock:
-                    found = [{"id": c.id, "body": c.body} for c in self.comments if c.pr == pr]
+                    found = [{"id": c.id, "body": c.body, "user": {"id": SERVICE_ACCOUNT}}
+                             for c in self.comments if c.pr == pr]
                 return JSONResponse(found)
             body = (await request.json())["body"]
             with self._lock:

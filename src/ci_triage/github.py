@@ -121,12 +121,17 @@ def rate_limit(r: httpx.Response) -> RateLimited | None:
         except ValueError:
             pass
     if r.headers.get("x-ratelimit-remaining") == "0" or r.status_code == 429:
-        try:
-            reset = datetime.fromtimestamp(int(r.headers.get("x-ratelimit-reset", "")), UTC)
-        except ValueError:
-            reset = now + timedelta(minutes=1)
-        return RateLimited(f"rate limited; resets at {reset:%H:%M:%S} UTC", max(reset, now))
+        return _until_reset(r)
     return None
+
+
+def _until_reset(r: httpx.Response) -> RateLimited:
+    now = datetime.now(UTC)
+    try:
+        reset = datetime.fromtimestamp(int(r.headers.get("x-ratelimit-reset", "")), UTC)
+    except ValueError:
+        reset = now + timedelta(minutes=1)
+    return RateLimited(f"rate limited; resets at {reset:%H:%M:%S} UTC", max(reset, now))
 
 
 def parse_run_ref(ref: str) -> tuple[str, str, int]:
@@ -348,13 +353,47 @@ class GitHubClient:
         pulls = self._get(f"/repos/{owner}/{repo}/commits/{sha}/pulls").json()
         return [p["number"] for p in pulls if p.get("state") == "open"]
 
+    def viewer_id(self) -> int:
+        """The id of the account this token writes comments as.
+
+        Asked over GraphQL because REST has no one answer: `GET /user` refuses
+        an App's installation token, and a workflow's `GITHUB_TOKEN` is one.
+        `viewer` answers all three, with the id REST gives as a comment's
+        `user.id`. An id, not a login: a login can be renamed and reused.
+        """
+        # github.com serves it at /graphql; Enterprise Server serves REST under
+        # /api/v3 and GraphQL at /api/graphql.
+        root = str(self._client.base_url).rstrip("/").removesuffix("/v3")
+        r = _with_retry(
+            lambda: self._client.post(f"{root}/graphql", json={"query": "{ viewer { databaseId } }"}),
+            what="asking GitHub which account this token is",
+        )
+        if limited := rate_limit(r):
+            raise limited
+        if r.status_code < 400:
+            answer = r.json()
+            if any(e.get("type") == "RATE_LIMITED" for e in answer.get("errors") or []):
+                raise _until_reset(r)
+            viewer = (answer.get("data") or {}).get("viewer") or {}
+            if (id := viewer.get("databaseId")) is not None:
+                return int(id)
+        elif r.status_code >= 500:
+            r.raise_for_status()
+        raise GitHubError(f"GitHub did not say which account this token is: {r.status_code} {r.text[:200]}")
+
     def find_comment(self, owner: str, repo: str, number: int, marker: str) -> int | None:
-        """The id of the comment on a PR that opens with `marker`, if there is one.
+        """The id of our comment on a PR that opens with `marker`, if there is one.
 
         Opens with, not contains: a log can print any marker, and a quote of it
         sits in the middle of the comment about that run. Matched anywhere, a
         delegation's note would then overwrite the diagnosis it found there.
+
+        Ours, not anyone's: a marker is plain to see in a comment's source, so
+        anyone who can comment can plant one, and a token that may write to pull
+        requests may edit other people's comments. Who we are is asked only once
+        a marker matches, which on a first post none does.
         """
+        us: int | None = None
         page = 1
         while True:
             comments = self._get(
@@ -362,14 +401,19 @@ class GitHubClient:
                 params={"per_page": 100, "page": page},
             ).json()
             for c in comments:
-                if (c.get("body") or "").lstrip().startswith(marker):
+                if not (c.get("body") or "").lstrip().startswith(marker):
+                    continue
+                if us is None:
+                    us = self.viewer_id()
+                # `user` is null once the account behind a comment is deleted.
+                if (c.get("user") or {}).get("id") == us:
                     return int(c["id"])
             if len(comments) < 100:
                 return None
             page += 1
 
     def upsert_comment(self, owner: str, repo: str, number: int, body: str, marker: str) -> str:
-        """Post `body` on a PR, or edit the comment that already carries `marker`.
+        """Post `body` on a PR, or edit our comment that already carries `marker`.
 
         Re-running a failed job produces a new run attempt and a new verdict; it
         should replace the comment about that run rather than stack a second one

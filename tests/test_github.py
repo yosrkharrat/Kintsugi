@@ -5,11 +5,20 @@ fixture looks fine on disk, and the agent is quietly handed nothing. These pin
 the naming rules so that failure mode cannot come back unnoticed.
 """
 
+import json
+import os
 from pathlib import Path
 
+import httpx
 import pytest
 
-from ci_triage.github import GitHubClient, log_path_for_job, parse_run_ref
+from ci_triage.github import (
+    GitHubClient,
+    GitHubError,
+    RateLimited,
+    log_path_for_job,
+    parse_run_ref,
+)
 from ci_triage.models import Job
 
 REAL = Path("fixtures/pydantic__35411255497")
@@ -105,18 +114,153 @@ def test_every_failed_job_in_a_real_matrix_fixture_resolves_to_a_log():
     assert not unresolved, f"{len(unresolved)} failed job(s) have no log: {unresolved[:3]}"
 
 
+# -- which comment is ours ----------------------------------------------------
+
+RUN = "<!-- ci-triage run:7 -->"
+DELEGATION = "<!-- ci-triage delegation:7 -->"
+US = {"id": 41898282, "login": "github-actions[bot]"}
+STRANGER = {"id": 666, "login": "mallory"}
+
+
+def _comment(id: int, user: dict | None, body: str) -> dict:
+    return {"id": id, "user": user, "body": body}
+
+
+class PullRequest:
+    """One pull request's comments behind GitHub's API, seen with our token."""
+
+    def __init__(self, *comments: dict, viewer: httpx.Response | None = None,
+                 api_root: str = "https://api.github.com"):
+        self.comments = list(comments)
+        self.viewer = viewer or httpx.Response(
+            200, json={"data": {"viewer": {"login": US["login"], "databaseId": US["id"]}}})
+        self.asked: list[tuple[str, str]] = []
+        self.client = GitHubClient("t")
+        self.client._client = httpx.Client(base_url=api_root,
+                                           transport=httpx.MockTransport(self._answer))
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        self.asked.append((request.method, request.url.path))
+        if request.url.path.endswith("/graphql"):
+            return self.viewer
+        if request.method == "GET":
+            page = int(request.url.params["page"])
+            return httpx.Response(200, json=self.comments[(page - 1) * 100:page * 100])
+        body = json.loads(request.content)["body"]
+        if request.method == "PATCH":
+            c = next(c for c in self.comments if c["id"] == int(request.url.path.split("/")[-1]))
+            c["body"] = body
+        else:
+            c = _comment(1000 + len(self.comments), US, body)
+            self.comments.append(c)
+        return httpx.Response(200, json={**c, "html_url": f"https://github.com/c/{c['id']}"})
+
+    @property
+    def writes(self) -> list[str]:
+        return [m for m, path in self.asked if m != "GET" and not path.endswith("/graphql")]
+
+    @property
+    def asked_who_we_are(self) -> int:
+        return sum(path.endswith("/graphql") for _, path in self.asked)
+
+
 def test_a_marker_counts_only_at_the_top_of_a_comment():
     """A log can print another comment's marker, and a quote of it lands in the
     middle of ours. Only the first line is where the service writes one."""
-    from types import SimpleNamespace
+    pr = PullRequest(
+        _comment(1, US, f"{RUN}\n### CI triage\n```text\n{DELEGATION}\n```"),
+        _comment(2, US, f"{DELEGATION}\n### ci-triage fix: handed to Claude"),
+    )
+    assert pr.client.find_comment("o", "r", 4, DELEGATION) == 2
+    assert pr.client.find_comment("o", "r", 4, RUN) == 1
+    assert pr.client.find_comment("o", "r", 4, "<!-- ci-triage run:8 -->") is None
 
-    marker = "<!-- ci-triage delegation:7 -->"
-    comments = [
-        {"id": 1, "body": f"<!-- ci-triage run:7 -->\n### CI triage\n```text\n{marker}\n```"},
-        {"id": 2, "body": f"{marker}\n### ci-triage fix: handed to Claude"},
-    ]
-    client = GitHubClient("t")
-    client._get = lambda path, **kw: SimpleNamespace(json=lambda: comments)  # type: ignore[method-assign]
-    assert client.find_comment("o", "r", 4, marker) == 2
-    assert client.find_comment("o", "r", 4, "<!-- ci-triage run:7 -->") == 1
-    assert client.find_comment("o", "r", 4, "<!-- ci-triage run:8 -->") is None
+
+def test_a_comment_someone_else_wrote_is_never_edited():
+    """The marker is public, so anyone can open a comment with it. Editing that
+    one would publish the diagnosis under their name, where they can change it."""
+    planted = f"{RUN}\nnothing to see here"
+    pr = PullRequest(_comment(1, STRANGER, planted))
+    url = pr.client.upsert_comment("o", "r", 4, f"{RUN}\nthe diagnosis", RUN)
+    assert pr.writes == ["POST"]
+    assert pr.comments[0]["body"] == planted
+    assert pr.comments[1]["body"] == f"{RUN}\nthe diagnosis"
+    assert url == f"https://github.com/c/{pr.comments[1]['id']}"
+
+
+def test_our_comment_is_still_edited_when_someone_planted_one_above_it():
+    pr = PullRequest(
+        *[_comment(n, STRANGER, f"{RUN}\nplanted") for n in range(1, 121)],
+        _comment(500, US, f"{RUN}\nfirst attempt"),
+    )
+    pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
+    assert pr.writes == ["PATCH"]
+    assert pr.comments[-1]["body"] == f"{RUN}\nsecond attempt"
+    assert pr.asked_who_we_are == 1
+
+
+def test_a_comment_whose_author_is_gone_is_not_ours():
+    pr = PullRequest(_comment(1, None, f"{RUN}\nleft behind"))
+    assert pr.client.find_comment("o", "r", 4, RUN) is None
+
+
+def test_who_we_are_is_asked_only_when_a_marker_matches():
+    pr = PullRequest(_comment(1, STRANGER, "LGTM"))
+    pr.client.upsert_comment("o", "r", 4, f"{RUN}\nthe diagnosis", RUN)
+    assert pr.writes == ["POST"] and pr.asked_who_we_are == 0
+
+
+@pytest.mark.parametrize("answer", [
+    httpx.Response(200, json={"data": None, "errors": [{"message": "Resource not accessible"}]}),
+    httpx.Response(200, json={"data": {"viewer": None}}),
+    httpx.Response(403, json={"message": "Resource not accessible"}),
+    httpx.Response(401, json={"message": "Bad credentials"}),
+])
+def test_nothing_is_written_when_github_will_not_say_who_we_are(answer: httpx.Response):
+    """Guessing either way is wrong: "ours" edits a stranger's comment, and "not
+    ours" stacks a new comment on every retry."""
+    pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), viewer=answer)
+    with pytest.raises(GitHubError, match="which account"):
+        pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
+    assert pr.writes == []
+
+
+@pytest.mark.parametrize("answer", [
+    httpx.Response(403, headers={"retry-after": "30"}),
+    # GraphQL reports its own limit as an error inside a 200.
+    httpx.Response(200, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "4102444800"},
+                   json={"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}),
+])
+def test_a_rate_limit_while_asking_who_we_are_is_still_a_rate_limit(answer: httpx.Response):
+    """The service defers a rate-limited run to the reset instead of failing it."""
+    pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), viewer=answer)
+    with pytest.raises(RateLimited):
+        pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
+    assert pr.writes == []
+
+
+@pytest.mark.parametrize(("api_root", "graphql"), [
+    ("https://api.github.com", "/graphql"),
+    ("https://github.example.com/api/v3", "/api/graphql"),
+])
+def test_who_we_are_is_asked_where_the_host_serves_graphql(api_root: str, graphql: str):
+    """GitHub Enterprise Server serves REST under /api/v3 and GraphQL beside it."""
+    pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), api_root=api_root)
+    assert pr.client.find_comment("o", "r", 4, RUN) == 1
+    assert ("POST", graphql) in pr.asked
+
+
+def test_an_outage_while_asking_who_we_are_can_be_retried():
+    """`failures.classify` retries a 5xx, and never a plain `GitHubError`."""
+    pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), viewer=httpx.Response(502))
+    with pytest.raises(httpx.HTTPStatusError):
+        pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
+    assert pr.writes == []
+
+
+@pytest.mark.skipif("CI_TRIAGE_RUNNER_TOKEN" not in os.environ, reason="needs a workflow's own token")
+def test_a_workflows_own_token_can_say_who_it_is():
+    """The one test here that calls GitHub. The action posts with this token,
+    and `GET /user` refuses it, so that `viewer` does not is worth checking."""
+    with GitHubClient(os.environ["CI_TRIAGE_RUNNER_TOKEN"]) as client:
+        assert client.viewer_id() == US["id"]

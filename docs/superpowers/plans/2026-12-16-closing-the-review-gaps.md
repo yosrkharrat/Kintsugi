@@ -43,7 +43,8 @@ Found while doing item 1 and not fixed:
 
 - `GitHubClient.find_comment` does not check who wrote a comment. Anyone can
   post a comment that opens with a ci-triage marker, and the service will
-  edit that comment instead of posting its own.
+  edit that comment instead of posting its own. Fixed on 30 Dec, branch
+  `comment-author-check`.
 - `examples/ci-triage-fix.yml` prints Claude's last message into the fix
   workflow's job summary as it comes.
 - Commit SHAs and a repository's custom autolinks (`JIRA-123`) are still

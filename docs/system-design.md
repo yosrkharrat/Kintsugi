@@ -73,8 +73,8 @@ drawn above, splits them: Temporal on Cloud SQL, the worker on Cloud Run.
    timer for `review(decision)`. The update's validator refuses a second
    decision and refuses to approve a failed citation. An approval may edit the
    summary and the suggested fix, never the evidence; the comment says so.
-8. **Post** (activity). Find the comment carrying the run's hidden marker and
-   edit it, or create it. A retried post edits rather than duplicates.
+8. **Post** (activity). Find our own comment carrying the run's hidden marker
+   and edit it, or create it. A retried post edits rather than duplicates.
 9. **Delegate** (child workflow, when `CI_TRIAGE_DELEGATE` is `review` or
    `auto`). An eligible fix is handed to Claude in a workflow of its own, one
    per pull request, which follows the fix branch's CI until it is fixed,
