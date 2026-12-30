@@ -18,7 +18,7 @@ output "image_registry" {
 }
 
 output "corpus_bucket" {
-  description = "CI_TRIAGE_CORPUS_BUCKET, for the regression gate."
+  description = "The eval corpus. The regression gate reads a release asset instead."
   value       = google_storage_bucket.corpus.name
 }
 

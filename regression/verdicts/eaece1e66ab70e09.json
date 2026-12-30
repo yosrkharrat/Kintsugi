@@ -1,0 +1,52 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.94,
+    "summary": "CI fails due to a panicking test, a Hawk lint error, and a compile error caused by duplicate `ruff_cache` crates, indicating regressions in the codebase.",
+    "reasoning": "The logs show a Rust test panic (unix::symlink_inside_project), a Hawk lint violation for unnecessary restricted visibility, and a compilation error where the `CacheKey` derive macro cannot find the `cache_key` method because multiple versions of `ruff_cache` are present. These failures are deterministic code issues, not environmental problems or flaky behavior, and thus constitute a regression of the repository.",
+    "evidence": [
+      {
+        "job_name": "cargo test (linux)",
+        "log_path": "29_cargo test (linux).txt",
+        "line_start": 10952,
+        "line_end": 10953,
+        "quote": "    thread 'unix::symlink_inside_project' (60455) panicked at crates/ty/tests/file_watching.rs:2023:14:\n    Indexed project files contains '/tmp/.tmpT6na1k/project/bar/baz.py' which was not expected.",
+        "why": "The test panics, causing the Rust test suite to exit with a failure."
+      },
+      {
+        "job_name": "cargo hawk",
+        "log_path": "31_cargo hawk.txt",
+        "line_start": 743,
+        "line_end": 747,
+        "quote": "error[hawk::unnecessary_restricted_visibility]: `session::DocumentTarget::to_notebook_or_file` has explicit restricted visibility but all compiled uses fit within the defining module; it can be private\n  --> crates/ty_server/src/session.rs:1683:5\n      |\n1683 |     pub(crate) fn to_notebook_or_file(&self, db: &ProjectDatabase) -> Option<File> {\n      |     ^^^ restricted-visibility declaration",
+        "why": "Hawk flags the unnecessary `pub(crate)` visibility, causing the job to fail."
+      },
+      {
+        "job_name": "cargo publish dry-run",
+        "log_path": "18_cargo publish dry-run.txt",
+        "line_start": 871,
+        "line_end": 877,
+        "quote": "error[E0599]: no method named `cache_key` found for struct `FilePatternSet` in the current scope\n  --> src/settings.rs:9:24\n    |\n  9 | #[derive(Debug, Clone, CacheKey)]\n    |                        ^^^^^^^^ private field, not a method\n    |\nnote: there are multiple different versions of crate `ruff_cache` in the dependency graph",
+        "why": "Compilation fails because the derive macro cannot resolve the `cache_key` method due to duplicate `ruff_cache` versions."
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 5 failed job(s), 4 distinct failure(s)",
+    "read the log of 'cargo publish dry-run'",
+    "checked run history: 2 run(s) on this commit, none passing; 3 of 18 recent run(s) on other commits failed",
+    "read the diff (6 file(s)) (cut short by the run's tool budget)"
+  ],
+  "first_try": [
+    3,
+    3
+  ],
+  "usage": {
+    "input_tokens": 23399,
+    "output_tokens": 8422,
+    "requests": 5
+  }
+}

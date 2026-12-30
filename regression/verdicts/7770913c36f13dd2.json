@@ -1,0 +1,42 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.97,
+    "summary": "A recent change to `src/poetry/console/commands/show.py` made `_required_locked_packages` return an `int` on solver errors, breaking its declared return type and causing both mypy and pytest failures.",
+    "reasoning": "The diff adds a `try/except SolverProblemError` block that returns `1` when the lock file is outdated. The function is annotated to return `set[Package]`, so mypy flags a return type mismatch (`int` vs `set[Package]`). At runtime, the `show` command iterates over the function's result, and when it receives an `int`, Python raises `TypeError: argument of type 'int' is not iterable`. These deterministic failures across many OS/Python matrix jobs indicate a regression in the repository code rather than infra or external dependency issues.",
+    "evidence": [
+      {
+        "job_name": "Windows (Python 3.11) / mypy",
+        "log_path": "41_Windows (Python 3.11) _ mypy.txt",
+        "line_start": 473,
+        "line_end": 473,
+        "quote": "src\\poetry\\console\\commands\\show.py:298: error: Incompatible return value type (got \"int\", expected \"set[Package]\")  [return-value]",
+        "why": "mypy reports that `_required_locked_packages` now returns an int instead of the declared `set[Package]`."
+      },
+      {
+        "job_name": "Windows (Python 3.11) / pytest",
+        "log_path": "45_Windows (Python 3.11) _ pytest.txt",
+        "line_start": 7211,
+        "line_end": 7211,
+        "quote": "E           TypeError: argument of type 'int' is not iterable",
+        "why": "pytest crashes because the function returned an int, making the `if locked not in required_locked_packages` check attempt to iterate over an int."
+      }
+    ],
+    "suggested_fix": "Modify `_required_locked_packages` to not return an int on error (e.g., return an empty set or raise a dedicated exception) and update its return type annotation accordingly, so both type checking and runtime iteration succeed."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 31 failed job(s), 11 distinct failure(s)",
+    "read the diff (2 file(s))"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 16542,
+    "output_tokens": 3523,
+    "requests": 5
+  }
+}

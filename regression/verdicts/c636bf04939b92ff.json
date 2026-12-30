@@ -1,0 +1,49 @@
+{
+  "verdict": {
+    "category": "dependency",
+    "confidence": 0.82,
+    "summary": "The Lint job failed due to a warning about a new pyright version and an exit code 1, indicating a change in an external dependency caused the CI failure.",
+    "reasoning": "The pre\u2011commit lint step runs pyright for type checking. The logs show a warning that a newer pyright version (v1.1.414) is available while the step still reports no code errors. Immediately after, the step exits with code 1. This pattern suggests the failure is triggered by the external pyright tool update rather than a regression in the repository's own code. The subsequent \"check\" job fails only because the lint jobs failed, confirming the root cause is the lint step. This matches the definition of a dependency failure: an unpinned external package changed, breaking the CI run.",
+    "evidence": [
+      {
+        "job_name": "Lint 3.15",
+        "log_path": "59_Lint 3.15.txt",
+        "line_start": 744,
+        "line_end": 744,
+        "quote": "WARNING: there is a new pyright version available (v1.1.411 -> v1.1.414).",
+        "why": "Shows that a new version of the pyright tool is available, indicating a change in an external dependency."
+      },
+      {
+        "job_name": "Lint 3.15",
+        "log_path": "59_Lint 3.15.txt",
+        "line_start": 749,
+        "line_end": 749,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "Indicates the pre\u2011commit lint step failed, causing the CI job to be red despite no code errors."
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 7 failed job(s), 2 distinct failure(s)",
+    "read the log of 'Lint 3.15'",
+    "read the log of 'Lint 3.15'",
+    "read the log of 'Lint 3.15'",
+    "read the log of 'Lint 3.15'",
+    "read the log of 'Lint 3.15'",
+    "read the log of 'Lint 3.15' (not shown: the run's tool budget was spent)",
+    "checked run history: 1 run(s) on this commit, none passing; 3 of 19 recent run(s) on other commits failed",
+    "read the log of 'Lint 3.15' (not shown: the run's tool budget was spent)"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 51556,
+    "output_tokens": 6086,
+    "requests": 10
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "Hassfest failed because the `xiaomi_weather` integration does not meet the required quality scale rules, causing the job to exit with code\u202f1.",
+    "reasoning": "The Hassfest step reports an `[ERROR] [QUALITY_SCALE]` for the `xiaomi_weather` integration, indicating that the repository's own integration metadata violates the bronze tier quality requirements. This deterministic check failure leads to a non\u2011zero exit status, classifying the CI failure as a regression in the repository code rather than an infrastructure or flaky issue.",
+    "evidence": [
+      {
+        "job_name": "Check hassfest",
+        "log_path": "8_Check hassfest.txt",
+        "line_start": 1021,
+        "line_end": 1021,
+        "quote": "* [ERROR] [QUALITY_SCALE] Quality scale tier bronze requires quality scale rules to be met:",
+        "why": "Shows Hassfest flagged the xiaomi_weather integration as failing the quality scale requirements, causing the job to fail."
+      },
+      {
+        "job_name": "Check hassfest",
+        "log_path": "8_Check hassfest.txt",
+        "line_start": 1037,
+        "line_end": 1037,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "The failing check caused the job to exit with a non-zero status, marking the CI run as failed."
+      }
+    ],
+    "suggested_fix": "Update the xiaomi_weather integration's quality scale metadata to satisfy the bronze tier requirements (e.g., add appropriate `brands` and `dependency-transparency` entries) so that Hassfest passes."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 1 failed job(s), 1 distinct failure(s)"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 7109,
+    "output_tokens": 1795,
+    "requests": 3
+  }
+}

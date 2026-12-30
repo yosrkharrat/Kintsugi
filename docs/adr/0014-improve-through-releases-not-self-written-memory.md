@@ -97,6 +97,9 @@ be tied to a change, and a trace could not be matched to a release.
   read. The CI gate is off until its corpus bucket is configured, so nothing
   in CI broke. Once it is on, a cold cache shows as a sweep stopped early,
   which the gate fails. It resumes from the saved cache on the next run.
+  (Since 2026-12-30 CI keeps no cache and calls no model: it scores committed
+  verdicts, and a changed prompt shows as "only 0 fixtures answered", see
+  0005.)
 - In the GitHub Action the code version is `unknown`. The action is downloaded
   without `.git` and nothing sets `CI_TRIAGE_VERSION` there. The action never
   turns tracing on, so for now the version appears nowhere in its output.

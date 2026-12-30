@@ -1,0 +1,44 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.93,
+    "summary": "CI fails due to an out\u2011of\u2011date Cargo.lock (clippy aborts with --locked) and missing test cache directories (test job ENOENT errors), indicating a repository regression.",
+    "reasoning": "The clippy job aborts because Cargo.lock cannot be updated while '--locked' is enforced, showing the repository's lock file is stale. The cargo test job crashes with multiple ENOENT errors when attempting to open expected test cache directories, indicating a broken test setup. Both failures stem from repository state rather than flaky behavior, external dependencies, or CI infrastructure issues, so the failure is classified as a regression.",
+    "evidence": [
+      {
+        "job_name": "check-lint / clippy on linux",
+        "log_path": "78_check-lint _ clippy on linux.txt",
+        "line_start": 335,
+        "line_end": 335,
+        "quote": "error: cannot update the lock file /home/runner/work/uv/uv/Cargo.lock because --locked was passed to prevent this",
+        "why": "Shows Cargo.lock is out\u2011of\u2011date and the job fails because '--locked' prevents updating it."
+      },
+      {
+        "job_name": "test / cargo test on linux",
+        "log_path": "50_test _ cargo test on linux.txt",
+        "line_start": 346,
+        "line_end": 353,
+        "quote": "##[error]ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/tests/trybuild'\n##[error]Error: ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/tests/trybuild'\n##[error]ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/tests/target'\n##[error]Error: ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/tests/target'\n##[error]ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/compilers/C/tests/target'\n##[error]Error: ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/compilers/C/tests/target'\n##[error]ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/compilers/C/tests/trybuild'\n##[error]Error: ENOENT: no such file or directory, opendir '/home/runner/work/uv/uv/target/ecosystem-test-caches/transformers/archive-v0/yUP9k5qHUdVkH34u/setuptools/_distutils/compilers/C/tests/trybuild'",
+        "why": "Shows test execution fails because expected test cache directories are missing, indicating a broken repository test setup."
+      }
+    ],
+    "suggested_fix": "Update Cargo.lock (run `cargo generate-lockfile` or commit changes after `cargo update`) and ensure the test cache directories are generated or included as part of the CI setup before cargo test runs."
+  },
+  "repair_policy": 2,
+  "repairs": 1,
+  "trail": [
+    "read the log of 'check-lint / clippy on linux'",
+    "read the log of 'test / cargo test on linux'",
+    "read the diff (1 file(s))",
+    "read the log of 'test / cargo test on linux'"
+  ],
+  "first_try": [
+    1,
+    2
+  ],
+  "usage": {
+    "input_tokens": 26695,
+    "output_tokens": 9837,
+    "requests": 6
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.94,
+    "summary": "A core unit test fails with an AssertionError because the queues for mapped task instances are not all 'high_queue' as expected.",
+    "reasoning": "The logs for the failing SQLite and low\u2011dependency core DB tests show that `test_mutation_hook_safe_session_reuse_routes_mapped_tis_under_prohibit_commit` asserts `queues == [\"high_queue\", \"high_queue\", \"high_queue\"]` but the actual result contains \"default\" entries, leading to an AssertionError. This deterministic test failure across multiple jobs indicates a regression introduced by recent code changes, rather than an infra or flaky issue.",
+    "evidence": [
+      {
+        "job_name": "Sqlite tests: core / DB-core:Sqlite:3.10:Core...Serialization",
+        "log_path": "25_Sqlite tests core _ DB-coreSqlite3.10Core...Serialization.txt",
+        "line_start": 4874,
+        "line_end": 4874,
+        "quote": "assert queues == [\"high_queue\", \"high_queue\", \"high_queue\"]",
+        "why": "The test expects all three queues to be 'high_queue', indicating the intended behavior."
+      },
+      {
+        "job_name": "Sqlite tests: core / DB-core:Sqlite:3.10:Core...Serialization",
+        "log_path": "25_Sqlite tests core _ DB-coreSqlite3.10Core...Serialization.txt",
+        "line_start": 4875,
+        "line_end": 4875,
+        "quote": "E   AssertionError: assert equals failed",
+        "why": "Shows the assertion failed, causing the test (and thus the job) to fail."
+      }
+    ],
+    "suggested_fix": "Update the scheduler logic or adjust the test expectation so that all mapped task instances are assigned to the 'high_queue' as expected."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 5 failed job(s), 3 distinct failure(s)",
+    "checked run history: 1 run(s) on this commit, none passing; 9 of 13 recent run(s) on other commits failed"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 13445,
+    "output_tokens": 5321,
+    "requests": 4
+  }
+}

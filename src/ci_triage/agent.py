@@ -750,6 +750,12 @@ def _cache_key(ctx: TriageContext, model: str) -> str:
     return h.hexdigest()[:16]
 
 
+def verdict_file(fixture: Path | str, *, model: str = MODEL, max_lines: int = 300) -> Path:
+    """Where the verdict of the agent as it is now for this fixture is kept,
+    whether or not there is one yet."""
+    return CACHE_DIR / f"{_cache_key(TriageContext(Path(fixture), max_lines=max_lines), model)}.json"
+
+
 def _cached_verdict(key: str) -> tuple[Verdict, RunUsage | None] | None:
     path = CACHE_DIR / f"{key}.json"
     if not path.is_file():

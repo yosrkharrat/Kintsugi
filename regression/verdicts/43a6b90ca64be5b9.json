@@ -1,0 +1,49 @@
+{
+  "verdict": {
+    "category": "infra",
+    "confidence": 0.92,
+    "summary": "The job fails because the changelog check script exits with code\u202f1, indicating a missing required changelog entry for a user\u2011affecting change.",
+    "reasoning": "The \"Check changelog entry\" step prints a message that a changelog entry is required for PRs affecting users, then deliberately runs `exit 1`. GitHub Actions records the step as failed with exit code\u202f1. This is a CI policy enforcement failure, not a compile or test error in the repository code, nor a flaky or external dependency issue. Hence it falls under infra \u2013 the CI workflow enforces a repository policy and is aborting because the PR lacks the needed documentation.",
+    "evidence": [
+      {
+        "job_name": "A reviewer will let you know if it is required or can be bypassed",
+        "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+        "line_start": 545,
+        "line_end": 552,
+        "quote": "- if your PR is likely to affect users, you will need to add a changelog entry describing your PR changes\n- otherwise you don't need to do anything, a maintainer will set the relevant label to make this CI build pass\n\nSee instructions on how to write a changelog entry:\nhttps://github.com/scikit-learn/scikit-learn/blob/main/doc/whats_new/upcoming_changes/README.md",
+        "why": "The script explains that a changelog entry is required for user\u2011affecting changes, which triggers the subsequent failure."
+      },
+      {
+        "job_name": "A reviewer will let you know if it is required or can be bypassed",
+        "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+        "line_start": 553,
+        "line_end": 553,
+        "quote": "exit 1",
+        "why": "The changelog check script explicitly exits with status\u202f1, causing the job to fail."
+      },
+      {
+        "job_name": "A reviewer will let you know if it is required or can be bypassed",
+        "log_path": "0_A reviewer will let you know if it is required or can be bypassed.txt",
+        "line_start": 562,
+        "line_end": 562,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "GitHub Actions records the step failure, confirming the job terminated because the changelog check did not pass."
+      }
+    ],
+    "suggested_fix": "Add an appropriate changelog entry under `doc/whats_new/upcoming_changes/` describing the PR changes, or have a maintainer label the PR as non\u2011user\u2011facing so the check can be bypassed."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 1 failed job(s), 1 distinct failure(s)"
+  ],
+  "first_try": [
+    3,
+    3
+  ],
+  "usage": {
+    "input_tokens": 4886,
+    "output_tokens": 3539,
+    "requests": 2
+  }
+}

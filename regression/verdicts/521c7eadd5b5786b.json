@@ -1,0 +1,42 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.97,
+    "summary": "A test asserts that IPv6 zone identifiers should retain the percent-encoding `%25`, but the code now returns a decoded `%`, causing an AssertionError and the test suite to fail.",
+    "reasoning": "The failing test in the `test on 3.11 (lowest-versions, shard 2/2)` job shows that `extract_host_and_port('http://[fe80::1%25ETH0]/status')` returns a hostname of `fe80::1%ETH0` instead of the expected `fe80::1%25ETH0`. This mismatch directly stems from the recent change that introduced `unquote` in `_normalized_host`, which decodes the `%25` sequence. The pre\u2011commit job also fails (exit code 1) after the same source file was modified, indicating the repository\u2019s code changes broke CI expectations. These deterministic failures across many jobs point to a regression in the repository\u2019s code, not an environmental issue or flaky behavior.",
+    "evidence": [
+      {
+        "job_name": "test on 3.11 (lowest-versions, shard 2/2)",
+        "log_path": "55_test on 3.11 (lowest-versions, shard 2_2).txt",
+        "line_start": 881,
+        "line_end": 882,
+        "quote": ">       assert hostname == 'fe80::1%25ETH0'\nE       AssertionError: assert 'fe80::1%ETH0' == 'fe80::1%25ETH0'",
+        "why": "The test expects the hostname to preserve the literal \"%25\" but the implementation returned a decoded \"%\", causing the assertion to fail."
+      },
+      {
+        "job_name": "quality checks",
+        "log_path": "52_quality checks.txt",
+        "line_start": 1323,
+        "line_end": 1323,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "The pre\u2011commit checks failed (non\u2011zero exit), which occurs because the recent code change introduced an unexpected modification, confirming the failure is due to repository code regression."
+      }
+    ],
+    "suggested_fix": "Revert or adjust the use of `unquote` in `_normalized_host` so that IPv6 zone identifiers retain the \"%25\" encoding (e.g., only strip trailing dots without decoding the host). Then re\u2011run the pre\u2011commit checks and tests."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 27 failed job(s), 3 distinct failure(s)",
+    "read the diff (1 file(s))"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 10164,
+    "output_tokens": 5279,
+    "requests": 3
+  }
+}

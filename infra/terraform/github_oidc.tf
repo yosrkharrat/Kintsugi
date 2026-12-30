@@ -98,10 +98,11 @@ resource "google_service_account_iam_member" "deployer_acts_as" {
 }
 
 # --------------------------------------------------------------------------
-# The regression gate: any workflow in this repository (pull requests from
-# its own branches included) may *read* the eval corpus, directly as the
-# federated identity, with no service account in between. Pull requests from
-# forks get no OIDC token from GitHub, so they never reach this.
+# Any workflow in this repository (pull requests from its own branches
+# included) may *read* the eval corpus, directly as the federated identity,
+# with no service account in between. Pull requests from forks get no OIDC
+# token from GitHub, so they never reach this. Written for the regression gate,
+# which now reads a release asset instead (ADR 0005); nothing uses it.
 # --------------------------------------------------------------------------
 
 resource "google_storage_bucket_iam_member" "gate_reads_corpus" {
