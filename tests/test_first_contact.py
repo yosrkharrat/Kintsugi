@@ -19,7 +19,7 @@ from pydantic_ai.exceptions import (
     ModelHTTPError,
     UnexpectedModelBehavior,
 )
-from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import ModelResponse, TextPart, ThinkingPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 from typer.testing import CliRunner
 
@@ -265,6 +265,8 @@ MALFORMED = UnexpectedModelBehavior(
 )
 #: A tool call cut off by the output token limit.
 CUT_OFF = ModelResponse(parts=[ToolCallPart("get_logs", '{"job')], finish_reason="length")
+#: The whole output budget spent on reasoning, and no answer.
+ONLY_THOUGHT = ModelResponse(parts=[ThinkingPart("hmm")], finish_reason="length")
 
 
 @pytest.mark.parametrize(
@@ -272,8 +274,10 @@ CUT_OFF = ModelResponse(parts=[ToolCallPart("get_logs", '{"job')], finish_reason
     [
         ([{"tool": "no_such_tool"}], "max retries"),
         ([CUT_OFF], "IncompleteToolCall"),
+        ([ONLY_THOUGHT], "Model token limit"),
+        ([{"tool": "get_logs"}, ONLY_THOUGHT], "Model token limit"),
     ],
-    ids=["one tool's retries", "incomplete tool call"],
+    ids=["one tool's retries", "incomplete tool call", "only thought", "only thought midway"],
 )
 def test_a_tool_call_the_agent_never_gets_right_is_its_score(bench, script, error):
     """pydantic-ai's own exceptions, so a change of their wording shows here."""
@@ -333,8 +337,9 @@ def test_a_failure_of_the_provider_is_not_a_score(bench, script):
 
 
 @pytest.mark.parametrize(
-    "last", [_http(413), _http(400, "tool_use_failed"), "I would rather talk about it"],
-    ids=["outgrew the request cap", "unparseable tool call", "no more verdicts"],
+    "last",
+    [_http(413), _http(400, "tool_use_failed"), "I would rather talk about it", ONLY_THOUGHT],
+    ids=["outgrew the request cap", "unparseable tool call", "no more verdicts", "only thought"],
 )
 def test_a_repair_the_agent_cut_short_leaves_its_first_answer_as_the_score(bench, last):
     bench.script = [_answer(off=True), last]

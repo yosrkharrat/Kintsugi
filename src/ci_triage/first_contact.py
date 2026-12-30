@@ -158,10 +158,14 @@ def check_first_contact(
     return fixture
 
 
-#: How pydantic-ai words exhausted retries, of the verdict and of any one tool.
-#: It raises the same type for a response body that is not a completion, and
-#: only the message tells them apart.
-_OUT_OF_RETRIES = re.compile(r"Exceeded maximum output retries|Tool .+ exceeded max retries")
+#: How pydantic-ai words exhausted retries, of the verdict and of any one tool,
+#: and an output budget spent on reasoning with no answer after it. It raises
+#: the same type for a response body that is not a completion, and only the
+#: message tells them apart.
+_GAVE_NO_ANSWER = re.compile(
+    r"Exceeded maximum output retries|Tool .+ exceeded max retries"
+    r"|Model token limit .+ exceeded before any response"
+)
 
 
 def _agents_own(exc: Exception) -> bool:
@@ -171,7 +175,7 @@ def _agents_own(exc: Exception) -> bool:
         # parse: the model answered, unusably.
         return _worth_another_attempt(exc)
     if isinstance(exc, UnexpectedModelBehavior) and not isinstance(exc, IncompleteToolCall):
-        return _OUT_OF_RETRIES.match(exc.message) is not None
+        return _GAVE_NO_ANSWER.match(exc.message) is not None
     if isinstance(exc, ModelHTTPError | IncompleteToolCall | UsageLimitExceeded):
         return spent_on(exc) is not None
     return False
