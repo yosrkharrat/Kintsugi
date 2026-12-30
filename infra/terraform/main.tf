@@ -104,7 +104,8 @@ resource "google_storage_bucket" "captures" {
   }
 }
 
-# The eval corpus (fixtures with their logs), read by the regression gate in CI.
+# The eval corpus (fixtures with their logs). The regression gate in CI was to
+# read it from here; it reads a release asset instead (ADR 0005).
 resource "google_storage_bucket" "corpus" {
   name                        = "${var.project_id}-${local.name}-corpus"
   location                    = var.region

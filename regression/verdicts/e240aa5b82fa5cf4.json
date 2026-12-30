@@ -1,0 +1,43 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.94,
+    "summary": "The core unit test `test_runnable_gen_context_config` fails with an AssertionError, indicating a code regression in the repository's runnable/tracer logic.",
+    "reasoning": "The test suite reports a failure in `tests/unit_tests/runnables/test_runnable.py::test_runnable_gen_context_config`. The assertion `assert len(tracer.runs) == 2` fails because only one run is recorded, and a warning shows a ValueError in the FakeTracer callback. This deterministic failure is caused by a bug in the repository's code, not by flaky behavior, CI infra, or external dependencies. No passing run exists for this commit, confirming it as a regression.",
+    "evidence": [
+      {
+        "job_name": "test (libs/core, 3.12) / Python 3.12",
+        "log_path": "134_test (libs_core, 3.12) _ Python 3.12.txt",
+        "line_start": 505,
+        "line_end": 506,
+        "quote": ">       assert len(tracer.runs) == 2\nE       AssertionError: assert 1 == 2",
+        "why": "The test expects two tracer runs but only one was recorded, causing an AssertionError and marking the job as failed."
+      },
+      {
+        "job_name": "test (libs/core, 3.12) / Python 3.12",
+        "log_path": "134_test (libs_core, 3.12) _ Python 3.12.txt",
+        "line_start": 512,
+        "line_end": 512,
+        "quote": "WARNING  langchain_core.callbacks.manager:manager.py:341 Error in FakeTracer.on_chain_end callback: ValueError('generator already executing')",
+        "why": "The warning indicates an internal error in the tracer callback, confirming the malfunction that leads to the failed assertion."
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 1,
+  "trail": [
+    "read the log of 'test (libs/core, 3.12) / Python 3.12'",
+    "checked run history: 1 run(s) on this commit, none passing; 12 of 20 recent run(s) on other commits failed",
+    "read the diff (27 file(s)) (cut short by the run's tool budget)"
+  ],
+  "first_try": [
+    0,
+    2
+  ],
+  "usage": {
+    "input_tokens": 21918,
+    "output_tokens": 3982,
+    "requests": 5
+  }
+}

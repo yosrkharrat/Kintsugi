@@ -1,0 +1,43 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.81,
+    "summary": "A pytest-xdist worker crashes during the CSV sink test, causing the job to fail, indicating a code regression.",
+    "reasoning": "The job log shows that a worker process terminated unexpectedly while executing `test_sink_to_file[scan_csv-sink_csv]`. This crash occurs in the repository's lazyframe collection/sink code path, and there is no evidence of CI infrastructure issues or flaky behavior. The failure is deterministic for this commit, so it reflects a regression in the code.",
+    "evidence": [
+      {
+        "job_name": "test-python (ubuntu-latest, 3.14, 100000)",
+        "log_path": "3_test-python (ubuntu-latest, 3.14, 100000).txt",
+        "line_start": 11479,
+        "line_end": 11479,
+        "quote": "worker gw2 crashed and worker restarting disabled",
+        "why": "Shows that the test worker terminated unexpectedly, causing the job to fail"
+      },
+      {
+        "job_name": "test-python (ubuntu-latest, 3.14, 100000)",
+        "log_path": "3_test-python (ubuntu-latest, 3.14, 100000).txt",
+        "line_start": 11484,
+        "line_end": 11484,
+        "quote": "worker 'gw2' crashed while running 'tests/unit/io/test_sink.py::test_sink_to_file[scan_csv-sink_csv]'",
+        "why": "Identifies the specific test that crashed, confirming a runtime failure in the repository's code"
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 1,
+  "trail": [
+    "read the logs: 1 failed job(s), 1 distinct failure(s)",
+    "checked run history: 1 run(s) on this commit, none passing; 9 of 18 recent run(s) on other commits failed",
+    "read the diff (7 file(s))"
+  ],
+  "first_try": [
+    0,
+    2
+  ],
+  "usage": {
+    "input_tokens": 18825,
+    "output_tokens": 4622,
+    "requests": 5
+  }
+}

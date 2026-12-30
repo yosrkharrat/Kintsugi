@@ -1,0 +1,43 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "The lint job fails because pre-commit made changes to a source file, causing the step to exit with code 1.",
+    "reasoning": "The pre-commit step reports that hooks made changes (`pre-commit hook(s) made changes.`) and then terminates with a non\u2011zero exit code (`##[error]Process completed with exit code 1.`). This deterministic failure across all lint matrix jobs indicates that the repository's code no longer satisfies the linting configuration, which is a regression in the repo's source. No evidence points to flaky behavior, infra issues, or external dependency changes.",
+    "evidence": [
+      {
+        "job_name": "Lint 3.13",
+        "log_path": "60_Lint 3.13.txt",
+        "line_start": 704,
+        "line_end": 704,
+        "quote": "pre-commit hook(s) made changes.",
+        "why": "Shows that the pre-commit step modified files, which is treated as a failure in CI."
+      },
+      {
+        "job_name": "Lint 3.13",
+        "log_path": "60_Lint 3.13.txt",
+        "line_start": 717,
+        "line_end": 717,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "The step exits with a non\u2011zero status, causing the job to be marked as failed."
+      }
+    ],
+    "suggested_fix": "Run `pre-commit run --all-files` locally, commit any formatting or lint fixes reported, and push the changes so the lint step passes."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 7 failed job(s), 2 distinct failure(s)",
+    "read the log of 'Lint 3.13'",
+    "read the log of 'Lint 3.13'"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 13887,
+    "output_tokens": 3169,
+    "requests": 4
+  }
+}

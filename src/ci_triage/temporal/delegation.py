@@ -19,9 +19,9 @@ a durable timer. Nothing polls.
 Its id is `delegation/<repo>/<pr>`, so the server allows one running per pull
 request: the guarantee the SQLite engine got from a unique index.
 
-The rules are the SQLite engine's own, not copies: eligibility and the brief
+The rules are shared with the SQLite engine, not copied: eligibility and the brief
 (`delegate.py`), the planner, and the judgement of a CI run and of the fix
-workflow (`service.judge_fix_run`, `service.fix_workflow_outcome`).
+workflow (`fixrun.judge_fix_run`, `fixrun.fix_workflow_outcome`).
 """
 
 from __future__ import annotations
@@ -33,16 +33,10 @@ from temporalio.common import RetryPolicy
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
+    from ci_triage.comment import AUTO_REVIEWER, delegation_marker, render_fix_pr, render_note
     from ci_triage.delegate import Attempt, fix_branch, render_brief
     from ci_triage.models import FixPlan, Verdict
     from ci_triage.prose import code, inert_line
-    from ci_triage.service import (
-        AUTO_REVIEWER,
-        TRIAGE_CONCLUSIONS,
-        delegation_marker,
-        render_fix_pr,
-        render_note,
-    )
     from ci_triage.store import DelegationStatus
     from ci_triage.temporal.contracts import (
         Capture,
@@ -74,6 +68,7 @@ with workflow.unsafe.imports_passed_through():
         NEVER_RETRY,
         _failure,
     )
+    from ci_triage.webhook import TRIAGE_CONCLUSIONS
 
 #: A dispatch is not idempotent: each one GitHub accepts starts a Claude run.
 #: So it is retried only a few times, where the SQLite engine retried on every

@@ -31,9 +31,10 @@ from ci_triage.models import (
     WorkflowRun,
     route,
 )
+from ci_triage.pipeline import Settings
 from ci_triage.planner import PlanCheck, PlanResult
 from ci_triage.sandbox import PatchTrial, Reproduction
-from ci_triage.service import Settings, create_app, housekeep, process
+from ci_triage.service import create_app, housekeep, process
 from ci_triage.store import (
     DelegationStatus,
     IllegalTransition,

@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 
 import ci_triage.agent as agent_mod
 from ci_triage.api import resolve_fixture
-from ci_triage.service import Settings, create_app
+from ci_triage.pipeline import Settings
+from ci_triage.service import create_app
 
 FIXTURE = Path("fixtures/sweep__30005725094")
 pytestmark = pytest.mark.skipif(not FIXTURE.exists(), reason="fixture not captured")
@@ -128,6 +129,11 @@ def test_a_live_triage_streams_tool_calls_then_the_checks(client: TestClient, tm
     # Watched once, answered for good: `triage()` now finds it in the cache.
     result = agent_mod.triage(FIXTURE, model=verdict["data"]["model"])
     assert result.cached
+    # And the stored verdict names its run, so the run stays known as answered
+    # after a prompt edit has changed the key (`first_contact.py`).
+    [stored] = (tmp_path / "cache").glob("*.json")
+    blob = json.loads(stored.read_text())
+    assert (blob["run_id"], blob["model"]) == (30005725094, verdict["data"]["model"])
 
 
 def _http(status: int, code: str | None = None):

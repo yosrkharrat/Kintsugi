@@ -1,0 +1,60 @@
+{
+  "verdict": {
+    "category": "dependency",
+    "confidence": 0.86,
+    "summary": "The CI run fails due to DeprecationWarnings from anyio's `BlockingPortal` alias, emitted when importing `starlette.testclient` via FastAPI's TestClient, causing 894 test errors and a non\u2011zero exit code.",
+    "reasoning": "The logs show that each test importing `fastapi.testclient` triggers a DeprecationWarning from anyio (`anyio.abc.BlockingPortal` is deprecated). These warnings are treated as test errors, leading to a final report of 894 errors and a process exit code 1. This behavior originates from an external dependency (anyio) that changed its API, not from the repository's own code. Hence the failure is best categorized as a dependency issue. Pinning a compatible anyio version or updating starlette to handle the new anyio API would resolve it.",
+    "evidence": [
+      {
+        "job_name": "test-redistribute",
+        "log_path": "1_test-redistribute.txt",
+        "line_start": 4209,
+        "line_end": 4209,
+        "quote": "E   DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.",
+        "why": "Shows the deprecation warning emitted by anyio when importing `starlette.testclient`, which is counted as an error."
+      },
+      {
+        "job_name": "test-redistribute",
+        "log_path": "1_test-redistribute.txt",
+        "line_start": 4223,
+        "line_end": 4223,
+        "quote": "E   DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.",
+        "why": "Repeated warning confirming the issue occurs across multiple imports."
+      },
+      {
+        "job_name": "test-redistribute",
+        "log_path": "1_test-redistribute.txt",
+        "line_start": 17773,
+        "line_end": 17773,
+        "quote": "================ 193 passed, 5 skipped, 894 errors in 20.50s =================",
+        "why": "Indicates the test suite failed with a large number of errors, causing the job to fail."
+      },
+      {
+        "job_name": "test-redistribute",
+        "log_path": "1_test-redistribute.txt",
+        "line_start": 17774,
+        "line_end": 17774,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "Shows the job terminated with a non\u2011zero exit status due to the errors."
+      }
+    ],
+    "suggested_fix": "Pin the `anyio` dependency to a version prior to the deprecation (e.g., anyio<4.0) or update Starlette/FastAPI to use the new `anyio.from_thread.BlockingPortal` API, so the deprecation warning no longer triggers test failures."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the log of 'test-redistribute'",
+    "read the diff (2 file(s))",
+    "read the log of 'test-redistribute' (cut short by the run's tool budget)",
+    "checked run history: 1 run(s) on this commit, none passing; 19 of 19 recent run(s) on other commits failed (not shown: the run's tool budget was spent)"
+  ],
+  "first_try": [
+    4,
+    4
+  ],
+  "usage": {
+    "input_tokens": 24690,
+    "output_tokens": 4005,
+    "requests": 6
+  }
+}

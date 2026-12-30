@@ -22,10 +22,19 @@ committed baseline (`regression/baseline.json`) and says pass or fail.
    answered fewer fixtures than the baseline asks for, has not shown anything
    either way. It fails rather than passing on a subset.
 
-**What it costs.** The verdict cache is keyed on a hash of every input the
-model sees (prompt, reduced logs, diff, history, model name). CI restores that
-cache, so a PR that changes none of those inputs re-scores every verdict for
-free, and one that does pays for exactly the fixtures whose inputs changed.
+**What it costs.** Nothing: CI calls no model. The baseline sweep's verdicts are
+committed under `regression/verdicts/`, each filed under a hash of every input
+the model sees (prompt, reduced logs, diff, history, model name). A PR that
+changes none of those inputs is scored on them, including one that changes the
+citation check or the routing. One that does change an input finds no verdict
+for the fixtures it touched and fails on coverage. Its author sweeps the corpus
+again, which is where the money is spent, and commits what `ci-triage baseline`
+writes (`baseline.py`).
+
+**What it leaves to the reviewer.** Such a PR brings its own baseline, and is
+judged against that one. The gate then shows that the numbers and the verdicts
+belong together, not that they are as good as before; the change to
+`baseline.json` in the diff shows that.
 """
 
 from __future__ import annotations

@@ -1,0 +1,43 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.92,
+    "summary": "A test in `tests/test_display.py` failed with an AssertionError, causing the test job to fail and propagating the failure to the check job.",
+    "reasoning": "The `test on 3.14 (pydantic-evals)` job reports a single test failure: `test_the_banner_asks_the_terminal_itself_how_wide_it_is` raised an AssertionError (line 738). The `check` job then detects the required `test` job failure (line 202) and marks the overall workflow as failed. This deterministic test failure points to a regression in the repository code or test expectations, not an infra, flaky, or dependency issue.",
+    "evidence": [
+      {
+        "job_name": "test on 3.14 (pydantic-evals)",
+        "log_path": "33_test on 3.14 (pydantic-evals).txt",
+        "line_start": 738,
+        "line_end": 738,
+        "quote": "\u2502  tests/test_display.py  \u2502  test_the_banner_asks_the_terminal_itself_how_wide_it_is  \u2502  580            \u2502  600         \u2502  AssertionError  \u2502",
+        "why": "Shows the failing test and the assertion error that caused the job to fail"
+      },
+      {
+        "job_name": "check",
+        "log_path": "3_check.txt",
+        "line_start": 202,
+        "line_end": 203,
+        "quote": "\ud83d\udcdd test \u2192 \u274c failure [required to succeed]\n\ud83d\udcdd test-all-extras \u2192 \u2713 success [required to succeed]",
+        "why": "Shows that the required test job failed, causing the overall check job to fail"
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 1,
+  "trail": [
+    "read the log of 'check'",
+    "read the log of 'test on 3.14 (pydantic-evals)'",
+    "checked run history: 1 run(s) on this commit, none passing; 11 of 19 recent run(s) on other commits failed"
+  ],
+  "first_try": [
+    1,
+    2
+  ],
+  "usage": {
+    "input_tokens": 19773,
+    "output_tokens": 4462,
+    "requests": 6
+  }
+}

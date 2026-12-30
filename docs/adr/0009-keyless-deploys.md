@@ -23,7 +23,9 @@ GitHub's per-job OIDC token is exchanged for short-lived GCP credentials
   job, and act as their three runtime identities. Nothing else.
 - The eval gate reads the corpus bucket directly as the federated identity
   of any workflow in the repository, with no service account. Fork pull
-  requests get no OIDC token, so never reach it.
+  requests get no OIDC token, so never reach it. (Not since 2026-12-30: the
+  gate reads a release asset and needs no cloud, see 0005. The grant is still
+  in the Terraform, unused.)
 - Deploy runs only after CI has passed on main, and rolls out the worker
   before the intake.
 

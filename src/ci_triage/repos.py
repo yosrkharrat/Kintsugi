@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Protocol
 
 from ci_triage.delegate import FIX_BRANCH
+from ci_triage.fixrun import FIX_WORKFLOW
 from ci_triage.models import HistoricalRun
-from ci_triage.service import FIX_WORKFLOW
 
 #: The events a connected repo's webhook sends: failed runs to triage, and
 #: pull request changes a delegation follows.

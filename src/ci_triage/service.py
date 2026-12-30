@@ -18,9 +18,9 @@ first and triaged from the capture. So a verdict posted on a PR can be replayed
 offline with `ci-triage triage` from exactly the fixture it was made from, and a
 capture worth keeping can be moved into `fixtures/` and labelled.
 
-What gets posted is decided by `decide`, not by the model, and it is stricter
-than the eval's routing on one point: **a verdict whose citations do not all
-verify is never posted**, whatever its confidence. The eval reports those as
+What gets posted is decided by `comment.decide`, not by the model, and it is
+stricter than the eval's routing on one point: **a verdict whose citations do not
+all verify is never posted**, whatever its confidence. The eval reports those as
 `unsound_auto_posts` — comments quoting a line that is not in the log. Here that
 number is held at zero by construction, and the verdict waits for review instead.
 
@@ -28,36 +28,44 @@ A verdict waiting for review is moved on by a person, through
 `POST /runs/{id}/approve` or `/reject`. Approval does not lift the rule above: a
 reviewer can vouch for a category or a proposed fix, but not for a quote the log
 does not contain, so a verdict with a failed citation can only be rejected.
+
+**This engine is frozen** (ADR 0016). It stays, tested, as v1: the baseline the
+chaos reports measure against, and the way to run the service without a Temporal
+server. New features go to `temporal/` only. What both engines use is not here:
+`comment.py` (what is said on a pull request, and whether it may be), `fixrun.py`
+(judging a fix), `pipeline.py` (settings, GitHub and the model) and `webhook.py`
+(checking a delivery).
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 import logging
-import os
 import re
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 
-from ci_triage.api import dashboard_router, require_token
+from ci_triage.api import ReviewRequest, dashboard_router, no_edit, require_token
+from ci_triage.comment import (
+    AUTO_REVIEWER,
+    comment_marker,
+    decide,
+    delegation_marker,
+    render_comment,
+    render_fix_pr,
+    render_note,
+)
 from ci_triage.delegate import (
     FIX_BRANCH,
-    MODES,
     Attempt,
     PullInfo,
-    allows_pins,
-    changed_files,
-    check_fixed,
     eligible,
     failed_job_names,
     fix_branch,
@@ -65,17 +73,17 @@ from ci_triage.delegate import (
     worth_a_look,
 )
 from ci_triage.failures import FailureKind, classify
-from ci_triage.github import (
-    AppAuth,
-    GitHubClient,
-    GitHubError,
-    RateLimited,
-    load_fixture,
-    save_fixture,
+from ci_triage.fixrun import (
+    brief_inputs,
+    failing_setup,
+    fix_workflow_outcome,
+    is_fix_run,
+    judge_fix_run,
 )
-from ci_triage.guard import ChangedFile, GuardResult, guard
-from ci_triage.models import FixPlan, Job, Route, Verdict, VerdictEdit, WorkflowRun
-from ci_triage.prose import code, fenced, inert, inert_line
+from ci_triage.github import RateLimited, load_fixture
+from ci_triage.models import FixPlan, Route, Verdict, VerdictEdit, WorkflowRun
+from ci_triage.pipeline import GitHubPipeline, Pipeline, Settings
+from ci_triage.prose import code, inert_line
 from ci_triage.store import (
     Delegation,
     DelegationStatus,
@@ -84,17 +92,13 @@ from ci_triage.store import (
     Status,
     Store,
 )
+from ci_triage.webhook import TRIAGE_CONCLUSIONS, WorkflowRunEvent, verify_signature
 
 if TYPE_CHECKING:
     from ci_triage.agent import TriageResult
     from ci_triage.planner import PlanResult
-    from ci_triage.sandbox import PatchTrial
 
 log = logging.getLogger("ci_triage.service")
-
-#: Run conclusions worth a triage. `cancelled` is left out: almost every
-#: cancelled run was superseded by a newer push, and says nothing about the code.
-TRIAGE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 
 #: How long a run waits after the model's quota ran out, and how many times.
 #: Groq's daily cap is a rolling window, so an hour usually buys something back.
@@ -103,387 +107,6 @@ QUOTA_BACKOFF = timedelta(minutes=30)
 #: 503 "high demand" passes in minutes; failing the run for it loses the run.
 OUTAGE_BACKOFF = timedelta(minutes=5)
 MAX_ATTEMPTS = 6
-
-
-# --------------------------------------------------------------------------
-# Configuration
-# --------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Settings:
-    webhook_secret: str
-    #: Off unless asked for. Posting on a pull request is visible to everyone
-    #: watching it; a misconfigured service should fail quiet, not loud.
-    post_comments: bool = False
-    model: str | None = None
-    db_path: Path = Path(".ci-triage/service.db")
-    capture_root: Path = Path(".ci-triage/runs")
-    github_token: str | None = None
-    app_id: str | None = None
-    app_private_key: str | None = field(default=None, repr=False)
-    trace: bool = False
-    #: Bearer token for the review endpoints. Unset, they are switched off:
-    #: approving posts on a pull request, so it must not be open to anyone who
-    #: can reach /runs.
-    review_token: str | None = field(default=None, repr=False)
-    #: `docker` lets the agent reproduce a failure before answering. Off by
-    #: default: it runs a stranger's code, if contained, on this machine.
-    sandbox: str | None = None
-    sandbox_image: str | None = None
-    #: On the Temporal engine, the sandbox checks a verdict after it is given;
-    #: this also hands it to the agent as a tool while it diagnoses, which
-    #: spends model requests on every run.
-    sandbox_tool: bool = False
-    #: Hand an eligible regression to Claude: `off`, `review` (a person
-    #: approves each one) or `auto`. Off by default: it gives an agent write
-    #: access to a branch of the repository.
-    delegate: str = "off"
-    delegate_attempts: int = 2
-    #: How long a dispatched attempt may go without a CI run to judge it.
-    delegate_deadline: timedelta = timedelta(hours=2)
-    #: How long a proposal waits for a person before it is dropped as stale.
-    proposal_deadline: timedelta = timedelta(hours=24)
-    #: Where a connected repo's webhook posts: the public URL the intake is
-    #: reached by (on the Mac, the smee.io channel). Unset, repos cannot be
-    #: connected from the dashboard.
-    hook_url: str | None = None
-
-    @classmethod
-    def from_env(cls, *, webhook: bool = True) -> Settings:
-        """`webhook=False` for a process that never receives one (the Temporal
-        worker), which then needs no webhook secret."""
-        secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
-        if webhook and not secret:
-            # An unsigned endpoint lets anyone on the internet queue a triage,
-            # which spends model quota and posts comments. Refuse to start.
-            raise RuntimeError("GITHUB_WEBHOOK_SECRET is not set")
-        delegate = (os.environ.get("CI_TRIAGE_DELEGATE") or "off").lower()
-        if delegate not in MODES:
-            raise RuntimeError(f"CI_TRIAGE_DELEGATE must be one of {', '.join(MODES)}, not {delegate!r}")
-        key = os.environ.get("GITHUB_APP_PRIVATE_KEY")
-        if key is None and (key_file := os.environ.get("GITHUB_APP_PRIVATE_KEY_FILE")):
-            key = Path(key_file).read_text()
-        return cls(
-            webhook_secret=secret,
-            post_comments=os.environ.get("CI_TRIAGE_POST_COMMENTS", "").lower() in {"1", "true", "yes"},
-            model=os.environ.get("CI_TRIAGE_MODEL") or None,
-            db_path=Path(os.environ.get("CI_TRIAGE_DB", ".ci-triage/service.db")),
-            capture_root=Path(os.environ.get("CI_TRIAGE_CAPTURES", ".ci-triage/runs")),
-            github_token=os.environ.get("GITHUB_TOKEN") or None,
-            app_id=os.environ.get("GITHUB_APP_ID") or None,
-            app_private_key=key,
-            trace=_tracing_configured(),
-            review_token=os.environ.get("CI_TRIAGE_REVIEW_TOKEN") or None,
-            sandbox=os.environ.get("CI_TRIAGE_SANDBOX") or None,
-            sandbox_image=os.environ.get("CI_TRIAGE_SANDBOX_IMAGE") or None,
-            sandbox_tool=os.environ.get("CI_TRIAGE_SANDBOX_TOOL", "").lower() in {"1", "true", "yes"},
-            delegate=delegate,
-            delegate_attempts=int(os.environ.get("CI_TRIAGE_DELEGATE_ATTEMPTS") or 2),
-            delegate_deadline=timedelta(
-                minutes=int(os.environ.get("CI_TRIAGE_DELEGATE_DEADLINE_MINUTES") or 120)
-            ),
-            hook_url=os.environ.get("CI_TRIAGE_HOOK_URL") or os.environ.get("CI_TRIAGE_SMEE_URL")
-            or None,
-        )
-
-
-def _tracing_configured() -> bool:
-    from ci_triage.agent import tracing_configured
-
-    return tracing_configured()
-
-
-def verify_signature(secret: str, body: bytes, header: str | None) -> bool:
-    """Check GitHub's `X-Hub-Signature-256` against the raw request body.
-
-    Must be the raw bytes: re-serialising parsed JSON changes whitespace and key
-    order, and the digest with it. Compared in constant time so the endpoint
-    does not leak how many leading characters of a forged signature were right.
-    """
-    if not header or not header.startswith("sha256="):
-        return False
-    expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header.removeprefix("sha256="))
-
-
-# --------------------------------------------------------------------------
-# What to say, and whether to say it
-# --------------------------------------------------------------------------
-
-
-def comment_marker(run_id: int) -> str:
-    """Hidden tag identifying the comment about one run, across its attempts."""
-    return f"<!-- ci-triage run:{run_id} -->"
-
-
-#: Who "approved" a diagnosis posted alongside an automatic delegation. Not a
-#: valid GitHub login, so no person can be mistaken for it.
-AUTO_REVIEWER = "ci-triage[auto]"
-
-
-def render_comment(
-    run: WorkflowRun,
-    v: Verdict,
-    *,
-    approved_by: str | None = None,
-    trail: list[str] | tuple[str, ...] = (),
-    edit: VerdictEdit | None = None,
-) -> str:
-    """The PR comment for one verdict.
-
-    Every quote is shown with its coordinates, and the footer says why the
-    comment exists at all — because each of those quotes was found at the place
-    it claims to be. A reader who doubts the verdict can check it in one click.
-
-    Only called for a verdict whose citations all verified, so the evidence
-    shown is the verdict's own. A suggested fix only reaches a comment through
-    a reviewer, and the footer names them. So does it when the reviewer changed
-    the words (`edit`): what a person wrote is never passed off as the agent's.
-
-    The model wrote its prose after reading a log a stranger may have written,
-    so nothing in it may notify, link or forge a marker (`prose.py`). That
-    holds for a field a reviewer edited too. An edit starts from the model's
-    words, and a reviewer who fixes a typo has not vouched for a mention that
-    was already in the sentence.
-    """
-    edited = edit.changes(v) if edit is not None else []
-    if edit is not None:
-        v = edit.apply(v)
-    lines = [
-        comment_marker(run.id),
-        f"### CI triage: **{v.category.value}** (confidence {v.confidence:.2f})",
-        "",
-        inert_line(v.summary),
-        "",
-        f"<details><summary>Evidence — {len(v.evidence)} citation(s), "
-        "each verified against the log</summary>",
-        "",
-    ]
-    for ev in v.evidence:
-        span = f"line {ev.line_start}" if ev.line_start == ev.line_end else (
-            f"lines {ev.line_start}-{ev.line_end}"
-        )
-        lines += [
-            f"**{inert_line(ev.job_name)}** · {code(ev.log_path)} {span}",
-            f"> {inert_line(ev.why)}",
-            "",
-            fenced(ev.quote, "text"),
-            "",
-        ]
-    lines += ["</details>", ""]
-    if trail:
-        lines += ["<details><summary>How it was diagnosed</summary>", ""]
-        lines += [f"{i}. {inert_line(t)}" for i, t in enumerate(trail, 1)]
-        lines += ["", "</details>", ""]
-    if v.reasoning.strip():
-        lines += ["<details><summary>Reasoning</summary>", "", inert(v.reasoning), "",
-                  "</details>", ""]
-    if v.suggested_fix:
-        lines += ["**Suggested fix**", "", inert(v.suggested_fix), ""]
-    if approved_by == AUTO_REVIEWER:
-        why = "with its fix handed to Claude automatically (`CI_TRIAGE_DELEGATE=auto`)"
-    elif approved_by and edited:
-        why = f"after review by @{approved_by}, who edited its {' and '.join(edited)}"
-    elif approved_by:
-        why = f"after review by @{approved_by}"
-    else:
-        why = "because its confidence cleared the threshold"
-    lines.append(
-        f"<sub>[run {run.id}, attempt {run.run_attempt}]({run.html_url}) · posted by ci-triage "
-        f"{why}, and every quoted line was found where it says it is.</sub>"
-    )
-    return "\n".join(lines)
-
-
-def decide(result: TriageResult, *, pulls: list[int], post_comments: bool) -> tuple[Status, str]:
-    """Where a verdict goes. Pure, so the policy is testable without GitHub."""
-    if not result.evidence_ok:
-        bad = [c for c in result.checks if not c.ok]
-        return Status.AWAITING_REVIEW, (
-            f"{len(bad)} of {len(result.checks)} citation(s) failed verification: {bad[0].reason}"
-        )
-    if result.route is not Route.AUTO_POST:
-        return Status.AWAITING_REVIEW, result.route_reason
-    if not pulls:
-        return Status.NO_PR, "no open pull request for this commit"
-    if not post_comments:
-        return Status.DRY_RUN, "CI_TRIAGE_POST_COMMENTS is off"
-    return Status.POSTED, result.route_reason
-
-
-# --------------------------------------------------------------------------
-# The side effects, behind one seam
-# --------------------------------------------------------------------------
-
-
-class Target(Protocol):
-    """Anything that names a repository and the installation that can reach it:
-    a run record or a delegation."""
-
-    @property
-    def repo(self) -> str: ...
-    @property
-    def installation(self) -> int | None: ...
-    @property
-    def owner_repo(self) -> tuple[str, str]: ...
-
-
-class Pipeline(Protocol):
-    def capture(self, record: RunRecord) -> Path: ...
-    def triage(self, fixture: Path) -> TriageResult: ...
-    def pulls(self, record: RunRecord, run: WorkflowRun) -> list[int]: ...
-    def post(self, record: Target, number: int, body: str, marker: str) -> str: ...
-    # Delegation.
-    def pull(self, on: Target, number: int) -> PullInfo: ...
-    def dispatch(self, on: Target, payload: dict) -> None: ...
-    def branch_head(self, on: Target, branch: str) -> str | None: ...
-    def open_fix_pr(self, on: Target, *, head: str, base: str, title: str, body: str) -> int: ...
-    def get_run(self, on: Target, run_id: int) -> WorkflowRun: ...
-    def jobs(self, on: Target, run_id: int) -> list[Job]: ...
-    def compare(self, on: Target, base: str, head: str) -> tuple[list[ChangedFile], bool]: ...
-    def try_fix(self, on: Target, sha: str, command: str, base: str, head: str,
-                setup: str = "") -> PatchTrial | None: ...
-    def claude_said(self, on: Target, run_id: int) -> str | None: ...
-    def plan(self, on: Target, run: WorkflowRun, verdict: Verdict, fixture: Path) -> PlanResult: ...
-
-
-class GitHubPipeline:
-    """The real thing: GitHub for capture and comments, the agent for the verdict."""
-
-    def __init__(self, settings: Settings):
-        self.settings = settings
-        self.app = (
-            AppAuth(settings.app_id, settings.app_private_key)
-            if settings.app_id and settings.app_private_key
-            else None
-        )
-        if self.app is None and not settings.github_token:
-            raise RuntimeError(
-                "no GitHub credentials: set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY(_FILE), "
-                "or GITHUB_TOKEN"
-            )
-
-    def _client(self, record: Target) -> GitHubClient:
-        if self.app is not None and record.installation is not None:
-            return GitHubClient(self.app.token(record.installation))
-        if self.settings.github_token:
-            return GitHubClient(self.settings.github_token)
-        raise GitHubError(f"{record.repo}: delivery carried no installation id and no GITHUB_TOKEN is set")
-
-    def capture(self, record: RunRecord) -> Path:
-        owner, repo = record.owner_repo
-        with self._client(record) as client:
-            return save_fixture(
-                client, owner, repo, record.run_id, root=self.settings.capture_root, overwrite=True
-            )
-
-    def triage(self, fixture: Path) -> TriageResult:
-        from ci_triage.agent import MODEL, triage
-        from ci_triage.sandbox import make_sandbox
-
-        s = self.settings
-        sandbox = make_sandbox(s.sandbox, image=s.sandbox_image) if s.sandbox else None
-        return triage(fixture, model=s.model or MODEL, trace=s.trace, sandbox=sandbox)
-
-    def pulls(self, record: RunRecord, run: WorkflowRun) -> list[int]:
-        if run.pull_requests:
-            return [p.number for p in run.pull_requests]
-        owner, repo = record.owner_repo
-        with self._client(record) as client:
-            return client.open_pulls_for_commit(owner, repo, run.head_sha)
-
-    def post(self, record: Target, number: int, body: str, marker: str) -> str:
-        owner, repo = record.owner_repo
-        with self._client(record) as client:
-            return client.upsert_comment(owner, repo, number, body, marker)
-
-    def pull(self, on: Target, number: int) -> PullInfo:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            return PullInfo.from_api(client.get_pull(owner, repo, number))
-
-    def dispatch(self, on: Target, payload: dict) -> None:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            client.repository_dispatch(owner, repo, DISPATCH_EVENT, payload)
-
-    def branch_head(self, on: Target, branch: str) -> str | None:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            return client.branch_head(owner, repo, branch)
-
-    def open_fix_pr(self, on: Target, *, head: str, base: str, title: str, body: str) -> int:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            # A PR left from a process that died after opening it is reused.
-            if existing := client.pulls_for_branch(owner, repo, head, base):
-                return existing[0]
-            return client.create_pull(owner, repo, head=head, base=base, title=title, body=body)
-
-    def get_run(self, on: Target, run_id: int) -> WorkflowRun:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            return client.get_run(owner, repo, run_id)[0]
-
-    def jobs(self, on: Target, run_id: int) -> list[Job]:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            return client.get_jobs(owner, repo, run_id)[0]
-
-    def compare(self, on: Target, base: str, head: str) -> tuple[list[ChangedFile], bool]:
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            payload = client.compare(owner, repo, base, head)
-        files = [ChangedFile.from_api(f) for f in payload.get("files") or []]
-        # The API reports no "truncated" flag; it just stops at 300 files.
-        return files, len(files) >= 300
-
-    def claude_said(self, on: Target, run_id: int) -> str | None:
-        """Claude's final message on a fix run, from the annotation the workflow leaves.
-
-        The action hides Claude's messages from the log, and a run's summary page
-        has no API, so the fix workflow writes the last message as a notice
-        annotation titled `CLAUDE_SAID`. None when there is none.
-        """
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            for job in client.get_jobs(owner, repo, run_id)[0]:
-                for note in client.annotations(owner, repo, job.id):
-                    if note.get("title") == CLAUDE_SAID:
-                        return str(note.get("message") or "")[:2000] or None
-        return None
-
-    def plan(self, on: Target, run: WorkflowRun, verdict: Verdict, fixture: Path) -> PlanResult:
-        """Plan the fix, reading the source at the run's commit from GitHub."""
-        from ci_triage.agent import MODEL
-        from ci_triage.planner import GitHubSource, make_plan
-        from ci_triage.tools import TriageContext
-
-        command, files = _brief_inputs(fixture)
-        diff = TriageContext(fixture).get_diff()
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            source = GitHubSource(client, owner, repo, run.head_sha)
-            return make_plan(run, verdict, source, diff=diff, failing_command=command,
-                             files=files, model=self.settings.model or MODEL)
-
-    def try_fix(self, on: Target, sha: str, command: str, base: str, head: str,
-                setup: str = "") -> PatchTrial | None:
-        """Reproduce at the original commit, then with the fix applied (Phase 8).
-
-        None when no sandbox is configured.
-        """
-        if not self.settings.sandbox:
-            return None
-        from ci_triage.sandbox import make_sandbox, try_patch
-
-        owner, repo = on.owner_repo
-        with self._client(on) as client:
-            patch = client.compare_diff(owner, repo, base, head)
-        sandbox = make_sandbox(self.settings.sandbox, image=self.settings.sandbox_image)
-        return try_patch(sandbox, f"https://github.com/{owner}/{repo}", sha, command, patch,
-                         setup=setup)
 
 
 # --------------------------------------------------------------------------
@@ -693,32 +316,6 @@ def reject(record: RunRecord, reviewer: str, note: str | None, store: Store) -> 
 # Delegation: hand a regression to Claude, follow it until it is fixed
 # --------------------------------------------------------------------------
 
-#: The annotation title the fix workflow gives Claude's final message.
-CLAUDE_SAID = "What Claude concluded"
-
-#: The `repository_dispatch` event type the fix workflow listens for.
-DISPATCH_EVENT = "ci-triage-fix"
-
-#: The fix workflow's own runs. Never triaged as a CI failure: a finished one
-#: is judged as an attempt of the delegation its run name points to.
-FIX_WORKFLOW = "ci-triage fix"
-
-
-def is_fix_run(run: WorkflowRun) -> bool:
-    """Whether `run` is the fix workflow's own run.
-
-    By prefix, not equality: the workflow sets a `run-name:` carrying the fix
-    branch, and GitHub then reports that run name in `name` as well as in
-    `display_title`, so the bare workflow name matches neither.
-    """
-    return run.event == "repository_dispatch" and any(
-        (t or "").startswith(FIX_WORKFLOW) for t in (run.name, run.display_title)
-    )
-
-
-def delegation_marker(delegation: int) -> str:
-    return f"<!-- ci-triage delegation:{delegation} -->"
-
 
 def render_delegation_note(d: Delegation, headline: str, detail: str = "") -> str:
     """The one comment a delegation keeps on the PR, edited as it moves."""
@@ -726,42 +323,6 @@ def render_delegation_note(d: Delegation, headline: str, detail: str = "") -> st
         delegation_marker(d.id), headline, detail, plan=_plan_of(d), fix_branch=d.fix_branch,
         fix_pr=d.fix_pr, attempt=d.attempt, max_attempts=d.max_attempts,
     )
-
-
-def render_fix_pr(pr_number: int, failed_jobs: list[str], head_branch: str, marker: str) -> str:
-    """The body of the draft PR that carries Claude's fix: shared by both engines."""
-    jobs = ", ".join(inert_line(j) for j in failed_jobs) or "none recorded"
-    return (
-        f"Claude's fix for the failing CI on #{pr_number}, from ci-triage's diagnosis.\n\n"
-        "ci-triage follows this PR's CI and reports it fixed only when the jobs that "
-        f"failed ({jobs}) pass, nothing else fails, and the diff guard passes. Merge it into "
-        f"{code(head_branch)} if you accept it.\n\n{marker}"
-    )
-
-
-def render_note(
-    marker: str, headline: str, detail: str = "", *, plan: FixPlan | None, fix_branch: str,
-    fix_pr: int | None, attempt: int, max_attempts: int,
-) -> str:
-    """A delegation's PR comment, from its parts: shared by both engines."""
-    lines = [marker, f"### ci-triage fix: {headline}", ""]
-    if detail:
-        lines += [detail, ""]
-    if plan is not None and plan.feasible:
-        from ci_triage.planner import render_plan
-
-        lines += [
-            "<details><summary>The plan Claude was given, checked against the code</summary>",
-            "", inert(render_plan(plan)), "", "</details>", "",
-        ]
-    branch = f"`{fix_branch}`"
-    where = f"draft PR #{fix_pr}" if fix_pr else f"branch {branch}"
-    lines.append(
-        f"<sub>Attempt {max(attempt, 1)} of {max_attempts} · {where} · ci-triage reports a "
-        "fix only when the failing jobs pass on the fix branch's latest commit, nothing else "
-        "fails, and the diff deletes, skips and reconfigures no test.</sub>"
-    )
-    return "\n".join(lines)
 
 
 def _plan_of(d: Delegation) -> FixPlan | None:
@@ -801,31 +362,6 @@ def _setup_of(d: Delegation, store: Store) -> str:
     fixing: what the patch trial replays first. Empty when it cannot be read."""
     origin = _origin(d, store)
     return failing_setup(origin[2]) if origin is not None else ""
-
-
-def failing_setup(fixture: Path) -> str:
-    """The setup a reproduction of this run's failing command replays first."""
-    try:
-        from ci_triage.tools import TriageContext
-
-        return TriageContext(fixture).failing_setup()
-    except Exception:
-        log.debug("no failing setup for %s", fixture, exc_info=True)
-        return ""
-
-
-def _brief_inputs(fixture: Path) -> tuple[str | None, list[str]]:
-    """The failing command and the changed files, both read from the capture."""
-    command: str | None = None
-    try:
-        from ci_triage.tools import TriageContext
-
-        command = TriageContext(fixture).failing_command()
-    except Exception:
-        log.debug("no failing command for %s", fixture, exc_info=True)
-    diff = fixture / "diff.patch"
-    files = changed_files(diff.read_text(errors="replace")) if diff.exists() else []
-    return command, files
 
 
 def _attempts(history: list[dict]) -> list[Attempt]:
@@ -883,7 +419,7 @@ def propose(
         log.warning("run %s: not delegated: branch %s already exists", record.id, branch)
         return None
     _, jobs, _ = load_fixture(fixture)
-    command, files = _brief_inputs(fixture)
+    command, files = brief_inputs(fixture)
     planned = _plan_for(record, run, result.verdict, fixture, pipeline)
     plan = planned.plan if planned is not None and planned.usable else None
     brief = render_brief(
@@ -1087,7 +623,7 @@ def _attempt_failed(
         brief = d.brief
         if origin is not None:
             o_run, o_verdict, o_fixture = origin
-            command, touched = _brief_inputs(o_fixture)
+            command, touched = brief_inputs(o_fixture)
             brief = render_brief(
                 o_run, o_verdict, branch=d.fix_branch, pr_number=d.pr_number,
                 failing_command=command, files=touched, attempt=d.attempt + 1,
@@ -1136,115 +672,6 @@ def _fix_workflow_done(
     assert done.entry is not None
     return _attempt_failed(d, done.entry, record.run_id, run.html_url, None, store, pipeline,
                            settings)
-
-
-@dataclass(frozen=True)
-class FixWorkflowOutcome:
-    """What a finished run of the fix workflow says about an attempt."""
-
-    pushed: bool
-    #: The fix branch's head, when Claude pushed.
-    head: str | None = None
-    #: The attempt's history entry, when it did not.
-    entry: dict | None = None
-
-
-def fix_workflow_outcome(
-    pipeline: Pipeline, on: Target, run: WorkflowRun, *, fix_branch: str, before: str,
-    attempt: int,
-) -> FixWorkflowOutcome:
-    """Judge a finished run of the fix workflow itself: shared by both engines.
-
-    A success that moved the fix branch past `before` means Claude pushed, and
-    the CI run on that commit decides. Anything else is a failed attempt, with
-    Claude's own last words when the run left them.
-    """
-    if run.conclusion == "success":
-        head = pipeline.branch_head(on, fix_branch)
-        if head is not None and head != before:
-            return FixWorkflowOutcome(pushed=True, head=head)
-        outcome = "Claude finished without pushing a fix"
-    else:
-        outcome = f"the fix workflow ended {run.conclusion} before a fix was pushed"
-    try:
-        said = pipeline.claude_said(on, run.id)
-    except RateLimited:
-        raise
-    except Exception:
-        log.warning("%s: could not read what Claude concluded on run %s", on.repo, run.id,
-                    exc_info=True)
-        said = None
-    entry = {"attempt": attempt, "outcome": outcome, "run_id": run.id, "html_url": run.html_url}
-    if said:
-        # Claude's own words: shown to the next attempt, and on the PR. Data
-        # from a model, quoted, never acted on by the service.
-        entry["claude_said"] = said
-        entry["outcome"] = f"{outcome}. It said: {said}"
-    return FixWorkflowOutcome(pushed=False, entry=entry)
-
-
-@dataclass(frozen=True)
-class FixJudgement:
-    """Whether a CI run on the fix branch fixed the failure: shared by both engines.
-
-    `kind` is one of `ignore` (not a run that counts), `closed`, `superseded`
-    (the PR moved on), `fixed`, or `not_fixed`.
-    """
-
-    kind: str
-    reason: str
-    #: Every job that failed before passed and nothing else failed.
-    ci_passed: bool = False
-    guard: GuardResult | None = None
-    trial_note: str | None = None
-
-
-def judge_fix_run(
-    pipeline: Pipeline, on: Target, run: WorkflowRun, *, workflow_id: int, judged: set[str],
-    fix_branch: str, pr_number: int, head_sha: str, failed_jobs: list[str], cited: str,
-    category: str, command: str | None, setup: str = "",
-) -> FixJudgement:
-    """Judge a completed CI run on a delegation's fix branch.
-
-    Only the workflow that failed counts, only on the fix branch's latest
-    commit, and only once per commit. A pass is checked by the diff guard and,
-    with a sandbox, by trying the patch; either can turn it into a failure.
-    """
-    if run.workflow_id != workflow_id:
-        return FixJudgement("ignore", "a different workflow; only the one that failed counts")
-    if run.head_sha in judged:
-        return FixJudgement("ignore", f"commit {run.head_sha[:8]} was already judged")
-    head = pipeline.branch_head(on, fix_branch)
-    if run.head_sha != head:
-        return FixJudgement("ignore", f"commit {run.head_sha[:8]} is not the fix branch's latest")
-    pull = pipeline.pull(on, pr_number)
-    if pull.state != "open":
-        return FixJudgement("closed", f"#{pr_number} was closed")
-    if pull.head_sha not in (head_sha, head):
-        return FixJudgement("superseded", f"#{pr_number} moved on to {pull.head_sha[:8]}; the "
-                                          f"fix was for {head_sha[:8]}")
-
-    jobs = pipeline.jobs(on, run.id)
-    fixed, why = check_fixed(jobs, failed_jobs)
-    if not fixed:
-        return FixJudgement("not_fixed", why)
-    files, truncated = pipeline.compare(on, head_sha, run.head_sha)
-    result = guard(files, truncated=truncated, cited=cited, allow_pins=allows_pins(category))
-    trial_note: str | None = None
-    if result.ok and command:
-        trial = pipeline.try_fix(on, head_sha, command, head_sha, run.head_sha, setup=setup)
-        if trial is not None:
-            trial_note = trial.verdict()
-            if trial.before.ran and not trial.before.passed and not trial.fixed:
-                result = GuardResult(
-                    (*result.violations, f"sandbox: {trial_note}"), result.flags, result.files)
-            elif not trial.fixed:
-                result = GuardResult(
-                    result.violations, (*result.flags, f"sandbox: {trial_note}"), result.files)
-    if result.ok:
-        return FixJudgement("fixed", why, ci_passed=True, guard=result, trial_note=trial_note)
-    return FixJudgement("not_fixed", "CI passed, but the diff guard failed", ci_passed=True,
-                        guard=result, trial_note=trial_note)
 
 
 def follow_up(record: RunRecord, store: Store, pipeline: Pipeline, settings: Settings) -> Status:
@@ -1475,33 +902,6 @@ class Worker:
 # --------------------------------------------------------------------------
 # The HTTP surface
 # --------------------------------------------------------------------------
-
-
-class _Installation(BaseModel):
-    id: int
-
-
-def no_edit(review: ReviewRequest) -> None:
-    """Refuse an edit anywhere but a run's approval: rejecting posts nothing,
-    and a delegation's brief is the diagnosis as the agent gave it."""
-    if review.edit is not None:
-        raise HTTPException(422, "an edit goes with an approval of a run, nowhere else")
-
-
-class ReviewRequest(BaseModel):
-    #: Shown in the posted comment as an @-mention, so held to the shape of a
-    #: GitHub login rather than trusted as free text.
-    reviewer: str = Field(pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
-    note: str | None = Field(default=None, max_length=2000)
-    #: Approve with changed words (the "edit" decision). Only with an approval
-    #: of a run; refused anywhere else.
-    edit: VerdictEdit | None = None
-
-
-class WorkflowRunEvent(BaseModel):
-    action: str
-    workflow_run: WorkflowRun
-    installation: _Installation | None = None
 
 
 def create_app(

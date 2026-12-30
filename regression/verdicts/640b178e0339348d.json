@@ -1,0 +1,44 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "The new V1 Hypothesis plugin import raises a `PydanticDeprecatedSince20` exception, causing two test failures across many jobs, indicating a code regression.",
+    "reasoning": "The CI logs show that the added test `test_v1_hypothesis_plugin_imports` fails during import of `pydantic.v1._hypothesis_plugin`. The failure trace includes a `PydanticDeprecatedSince20` error, which is emitted by the library's migration warning mechanism. This deterministic failure appears in 36 jobs, showing the code change introduced a regression rather than a flaky or infra issue.",
+    "evidence": [
+      {
+        "job_name": "core / Test with debug build (3.14)",
+        "log_path": "58_core _ Test with debug build (3.14).txt",
+        "line_start": 1097,
+        "line_end": 1104,
+        "quote": "===================================================================== FAILURES ======================================================================\n_________________________________________________________ test_v1_hypothesis_plugin_imports __________________________________________________________\n\n    def test_v1_hypothesis_plugin_imports() -> None:\n        \"\"\"The plugin must import cleanly under Pydantic V2.\"\"\"\n        pytest.importorskip('hypothesis')\n\n>       import pydantic.v1._hypothesis_plugin as plugin",
+        "why": "The test fails when importing the V1 hypothesis plugin, proving the change introduced a break."
+      },
+      {
+        "job_name": "core / Test with debug build (3.14)",
+        "log_path": "58_core _ Test with debug build (3.14).txt",
+        "line_start": 1144,
+        "line_end": 1144,
+        "quote": "E           pydantic.warnings.PydanticDeprecatedSince20: `pydantic.generics:GenericModel` has been moved to `pydantic.BaseModel`. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/",
+        "why": "The imported plugin triggers a migration deprecation warning that is treated as an exception, causing the test to error."
+      }
+    ],
+    "suggested_fix": "Adjust the V1 hypothesis plugin (or the tests) to avoid triggering the `PydanticDeprecatedSince20` warning, e.g., by updating imports to the V2 equivalents or suppressing the warning in the test with `warnings.filterwarnings('ignore', category=pydantic.warnings.PydanticDeprecatedSince20)`."
+  },
+  "repair_policy": 2,
+  "repairs": 1,
+  "trail": [
+    "read the logs: 37 failed job(s), 2 distinct failure(s)",
+    "read the diff (2 file(s))",
+    "read the log of 'core / Test with debug build (3.14)' (cut short by the run's tool budget)",
+    "read the log of 'core / Test with debug build (3.14)' (not shown: the run's tool budget was spent)"
+  ],
+  "first_try": [
+    2,
+    3
+  ],
+  "usage": {
+    "input_tokens": 27873,
+    "output_tokens": 10174,
+    "requests": 6
+  }
+}

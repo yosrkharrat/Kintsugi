@@ -1,0 +1,42 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.93,
+    "summary": "Two pytest tests in the cloud integration fail with an AssertionError due to an unexpected 'user_id' field in the migrated pipeline data.",
+    "reasoning": "The logs show that `test_migrating_pipelines` in both `test_tts.py` and `test_stt.py` fail with an AssertionError, reporting that the actual pipeline dict contains an extra `'user_id': None` entry that the expected dict does not have. This is a deterministic test failure caused by a change in the repository's code, indicating a regression rather than an infra or flaky issue.",
+    "evidence": [
+      {
+        "job_name": "Run tests Python 3.14.5 (4)",
+        "log_path": "5_Run tests Python 3.14.5 (4).txt",
+        "line_start": 2778,
+        "line_end": 2778,
+        "quote": "FAILED tests/components/cloud/test_tts.py::test_migrating_pipelines - AssertionError: assert {'conversatio...guage_2', ...} == {'conversatio...guage_2', ...}",
+        "why": "Shows that the `test_migrating_pipelines` test failed with an AssertionError."
+      },
+      {
+        "job_name": "Run tests Python 3.14.5 (4)",
+        "log_path": "5_Run tests Python 3.14.5 (4).txt",
+        "line_start": 2820,
+        "line_end": 2820,
+        "quote": "+     'user_id': None,",
+        "why": "Shows the actual pipeline dict includes an unexpected 'user_id' key, which the test expected to be absent."
+      }
+    ],
+    "suggested_fix": null
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 1 failed job(s), 1 distinct failure(s)",
+    "checked run history: 1 run(s) on this commit, none passing; 1 of 15 recent run(s) on other commits failed"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 12714,
+    "output_tokens": 2266,
+    "requests": 4
+  }
+}

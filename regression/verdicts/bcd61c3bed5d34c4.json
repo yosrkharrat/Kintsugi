@@ -1,0 +1,41 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "Exported lock file tests expect a marker line, but the marker is missing, causing AssertionErrors across Windows, macOS, and Ubuntu jobs.",
+    "reasoning": "The pytest jobs for the poetry-plugin-export suite all raise an AssertionError when asserting that the generated pylock.toml contains a line like `marker = \"python_version >= \\\"3.6\\\"\"`. The assertion fails because the marker line is absent in the lock file output. This deterministic failure appears in multiple OS/Python combinations, indicating a code regression in the exporter (likely triggered by the Poetry Core bump) rather than flaky behavior, infrastructure, or an external service outage.",
+    "evidence": [
+      {
+        "job_name": "Windows (Python 3.10) / pytest (poetry-plugin-export)",
+        "log_path": "39_Windows (Python 3.10) _ pytest (poetry-plugin-export).txt",
+        "line_start": 917,
+        "line_end": 917,
+        "quote": "E               assert 'marker = \"python_version >= \\\"3.6\\\"\"' in ['lock-version = \"1.0\"', 'created-by = \"poetry-plugin-export\"', '', '[[packages]]', 'name = \"foo\"', 'version = \"1.0\"', ...]",
+        "why": "The test asserts that a marker line should be present in the generated lock file, but the assertion fails because the marker is missing."
+      },
+      {
+        "job_name": "macOS aarch64 (Python 3.11) / pytest (poetry-plugin-export)",
+        "log_path": "42_macOS aarch64 (Python 3.11) _ pytest (poetry-plugin-export).txt",
+        "line_start": 924,
+        "line_end": 924,
+        "quote": "E               assert 'marker = \"python_version >= \\\"3.6\\\"\"' in ['lock-version = \"1.0\"', 'created-by = \"poetry-plugin-export\"', '', '[[packages]]', 'name = \"foo\"', 'version = \"1.0\"', ...]",
+        "why": "The same missing marker assertion fails on macOS, confirming the issue is platform\u2011independent and originates from the repository code."
+      }
+    ],
+    "suggested_fix": "Update the poetry-plugin-export implementation to emit the expected marker line when using poetry-core 2.4.1, or adjust the test expectation if the new core version intentionally changed marker handling."
+  },
+  "repair_policy": 2,
+  "repairs": 2,
+  "trail": [
+    "read the logs: 17 failed job(s), 8 distinct failure(s)"
+  ],
+  "first_try": [
+    0,
+    1
+  ],
+  "usage": {
+    "input_tokens": 16599,
+    "output_tokens": 18182,
+    "requests": 4
+  }
+}

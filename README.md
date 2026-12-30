@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yosrkharrat/CI-triage-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/yosrkharrat/CI-triage-agent/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
-![tests](https://img.shields.io/badge/tests-233%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-670%2B-brightgreen)
 [![GitHub Action](https://img.shields.io/badge/GitHub%20Action-ci--triage-2088FF?logo=githubactions&logoColor=white)](#add-it-to-your-repo-in-two-minutes)
 
 An agent that reads a failed GitHub Actions run and decides *why* it is red —
@@ -25,9 +25,9 @@ resting on a quote the log does not contain is never posted.
 | **The question** | Can an LLM agent's diagnosis be trusted, without a human reading every answer? |
 | **The answer it is built on** | A model can write a confident, wrong verdict. It cannot fake a quote at line numbers that do not contain it. So every citation is verified mechanically, and that gives a hallucination metric that needs no labels. |
 | **Corpus** | 43 real failed runs captured from open-source repos (pandas, pydantic, …): logs, diff and test history, ~370 MB |
-| **Result so far** | `gpt-oss-120b`: **92%** of citations verified (44 / 48). `gpt-oss-20b`: **52%** (15 / 29), and 2 of its confident verdicts would have posted an invented quote. The service blocks those. |
+| **Result so far** | `gpt-oss-120b` on all 43 runs (14 Dec 2026): **85%** of citations verified in the model's first answer (76 / 89), **98%** once the check has sent the failed ones back (88 / 90), and the 3 labelled runs categorised correctly. `gpt-oss-20b`, measured earlier without that repair step: **52%** (15 / 29), and 2 of its confident verdicts would have posted an invented quote. The service blocks those. |
 | **What runs** | GitHub Action (one workflow file) · CLI + eval harness · FastAPI webhook service for a GitHub App · human review queue · sandbox that reproduces a failure and tests a patch · Next.js dashboard that streams a triage live |
-| **Engineering** | Idempotent webhook intake, compare-and-set state changes in SQLite (race-tested with 8 concurrent reviewers), content-addressed verdict cache, 377 tests, ruff + mypy in CI |
+| **Engineering** | Idempotent webhook intake, compare-and-set state changes in SQLite (race-tested with 8 concurrent reviewers), content-addressed verdict cache, over 670 tests, ruff + mypy in CI |
 
 ```mermaid
 flowchart LR
@@ -142,13 +142,13 @@ says it is fixed. It has run end to end on three deliberately broken pull
 requests: one [fixed](reports/delegation-e2e-2026-11-25.md), two honestly
 given up.
 
-**What is not measured yet.** Category accuracy has no score so far. Three of the 43
-fixtures carry a human label (two `regression`, one `infra`), and no sweep has
-reached them before the daily quota ran out. No fixture is labelled `flaky`, and
+**What is not measured yet.** Category accuracy, as a rate. Three of the 43
+fixtures carry a human label (two `regression`, one `infra`). The 14 Dec sweep
+got all three right, and three is an anecdote. No fixture is labelled `flaky`, and
 at most two in the corpus could be ([why](#what-this-corpus-can-and-cannot-teach)),
 so that class will not get an accuracy number worth reading from this corpus.
-Every figure below is citation verification. It needs no labels and covers every
-fixture a model has answered.
+Every other figure below is citation verification. It needs no labels and covers
+every fixture a model has answered.
 
 ### Rebuild in progress: Temporal, typed failures, a regression gate, GCP
 
@@ -175,9 +175,11 @@ against a baseline taken first:
   what determinism cost.
 - **Design** ([docs/system-design.md](docs/system-design.md),
   [ADRs](docs/adr/README.md), [failure log](docs/failure-log.md)).
-- **Regression gate** ([`gate.py`](src/ci_triage/gate.py)): CI scores the
-  corpus and fails when the citation rate drops by more than noise can
-  explain. Traces go to Langfuse or any OTLP backend.
+- **Regression gate** ([`gate.py`](src/ci_triage/gate.py)): fails a change
+  when the citation rate drops by more than noise can explain. The CI job
+  [scores committed verdicts](#the-regression-gate), with no model call. It is
+  switched off until the corpus is published. Traces go to Langfuse or any
+  OTLP backend.
 - **Deployment** ([infra/](infra/README.md)): Terraform for GCP in two
   shapes. The default fits GCP's free tier (~$3–5 a month): Temporal and the
   worker on one e2-micro VM, the webhook intake on Cloud Run. The managed shape
@@ -217,6 +219,9 @@ ci-triage triage <fixture>    run the agent, print and check its verdict
 ci-triage plan <fixture>      plan the fix for that verdict, and check the plan
 ci-triage label <fixture>     record human ground truth for the eval set
 ci-triage eval                score the agent over the whole corpus
+ci-triage gate <report>       fail if citations got significantly worse
+ci-triage baseline            record a finished sweep as what the gate compares with
+ci-triage first-contact       score a new run once, before it is tuned on
 ci-triage serve               triage live runs as GitHub reports them
 ci-triage review              approve or reject what the service would not post
 ci-triage reproduce <fixture> rerun the failure in a sandbox, and try a patch on it
@@ -285,34 +290,129 @@ tightening the evidence check or moving the confidence threshold re-scores every
 verdict already paid for without spending anything. The threshold sweep in the
 report is re-derived from stored verdicts for exactly that reason.
 
+### First contact
+
+The prompt, the excerpt anchors and the repair hints were written while reading
+failures from the 43 captured runs, so a rate over those runs is in-sample. A
+run captured later is scored once, before anyone reads its log or its verdict:
+
+```bash
+uv run ci-triage first-contact <fixture>  # ask the model, append the score
+uv run ci-triage first-contact            # the rate so far, with its interval
+```
+
+Each score is one line in `reports/first-contact.jsonl`, committed and never
+rewritten: the model, the prompt and code versions, and how many citations held
+in the first answer and after repair. The command refuses the 43 runs
+(`regression/tuned-corpus.txt`), a run that already has a line, and a run the
+model has a cached verdict for, under any prompt. Verdicts stored before
+2026-12-30 are the exception: they do not name their run, so they are recognised
+only while the prompt is unchanged. A run on which the agent gives no verdict is
+recorded with its error; a quota or an outage is not a score, even when it comes
+during a citation repair, and the run can be tried again. Once it has its line, a
+run joins the corpus and may be tuned on like the rest.
+
+`ci-triage eval` with no names scores everything in `fixtures/`, new captures
+included, and that uses up their first contact. Score them here first. The
+command cannot catch every slip: only verdicts are cached, so a run the agent
+already failed on through `eval`, `triage` or the dashboard leaves no trace and
+would still be accepted as new.
+
 ### Where the numbers stand
 
-Four free-tier sweeps so far, each stopped by Groq's daily token cap and
-resumed from the verdict cache. Citation verification needs no labels, so it
-already covers every fixture that has been answered:
+The latest sweep is the first to answer the whole corpus: `gpt-oss-120b`
+through OpenRouter on 14 Dec 2026, 43 of 43 fixtures, prompt version
+`86728f7442b0` ([report](reports/eval-openrouter-gpt-oss-120b-2026-12-14.json)).
+It is the baseline the regression gate compares against.
+
+| | `gpt-oss-120b`, 14 Dec 2026 |
+| --- | --- |
+| fixtures answered | 43 / 43 |
+| citations verified, in the model's first answer | 76 / 89 (85%) |
+| citations verified, after repair | 88 / 90 (98%) |
+| verdicts with every citation sound | 42 / 43 |
+| auto-posts resting on an invented quote | 0 |
+| labelled fixtures categorised correctly | 3 / 3 |
+
+There are two citation rates because they answer different questions. The first
+is the model's own accuracy at quoting: what it cited before anything checked
+it. The second is what the service acts on. The citation check sends a verdict
+back, up to twice, saying which quotes failed and what the log has at those
+lines (never a replacement quote). Ten of the 43 verdicts were sent back at
+least once. Nine came back with every citation verified. The tenth,
+`poetry__35343948952`, still failed both of its citations after two rounds and
+is held for review. The totals differ (89, then 90) because a repaired verdict
+may cite a different number of lines.
+
+Three things these numbers do not say:
+
+- **They are not accuracy.** A verified citation is a quote that is really at
+  the lines given. It does not show that the quote supports the category. The
+  three labelled fixtures (two `regression`, one `infra`) were all categorised
+  correctly, and three is too few to be a rate.
+- **They are in-sample.** The prompt and the repair hints were written while
+  reading failures from these same 43 runs. No run the agent was not tuned on
+  has been scored.
+- **The confidence threshold decided nothing.** 13 verdicts would be
+  auto-posted and 30 held for review. All 30 are held because they propose a
+  fix, which always goes to a person. The lowest confidence in the sweep is
+  0.78, above the 0.70 threshold, so the threshold held nothing back.
+
+The sweep predicted `regression` for 32 fixtures, `infra` for 6, `dependency`
+for 4 and `flaky` for 1. It took about 989k tokens over 193 requests (about 23k
+a fixture) and 30 minutes.
+
+**Earlier sweeps.** Four sweeps on Groq's free tier, the last on 30 Sep 2026,
+each stopped by the daily token cap and resumed from the verdict cache. They
+predate the repair step, so their rates compare with the first-answer row
+above, on a different provider, an older prompt and a subset of the corpus:
 
 | model | fixtures answered | citations verified | verdicts with every citation sound | auto-posts resting on an invented quote |
 | --- | --- | --- | --- | --- |
-| `gpt-oss-120b` | 28 | 44 / 48 (92%) | 25 / 28 | 0 |
-| `gpt-oss-20b`  | 20 | 15 / 29 (52%) | 9 / 20  | 2 |
+| `gpt-oss-120b` | 28 of 31 | 44 / 48 (92%) | 25 / 28 | 0 |
+| `gpt-oss-20b`  | 20 of 28 | 15 / 29 (52%) | 9 / 20  | 2 |
 
-There is no accuracy column because none of these answered fixtures carries a
-label. None of the three labelled fixtures has a cached verdict from either
-model (`pydantic__35411255497`, for one, hit the daily 429 on the 120b sweep).
+None of the fixtures those sweeps answered carries a label.
 
 The smaller model invents evidence for close to half of what it cites, and two
 of its confident verdicts would have gone onto a pull request quoting lines that
 are not in the log. The service holds that at zero by refusing them.
 
-The larger model auto-posted one verdict of 28, and not for lack of confidence:
-it attaches a `suggested_fix` to nearly every verdict, and a proposed code
-change always routes to a human. That is the policy working as written, but it
-means almost all of its verdicts land in the review queue, which is why the
-queue now has a way out.
-
 Six 20b fixtures fail with a 413: its free tier allows 8k tokens a minute, and
 a multi-turn triage of a large log outgrows that before it outgrows the daily
 cap.
+
+### The regression gate
+
+The verdicts of the baseline sweep are in git
+([`regression/verdicts/`](regression/verdicts/)), each filed under a hash of
+everything the model was shown. CI scores them against the logs again, for free:
+
+```bash
+CI_TRIAGE_CACHE=regression/verdicts uv run ci-triage eval --cached-only \
+    --model openrouter:openai/gpt-oss-120b --json gate-report.json
+uv run ci-triage gate gate-report.json
+```
+
+Change the prompt and no verdict is found under the new hashes, so the gate
+fails with "only 0 fixtures answered". Change the excerpts or a tool's limits
+and only the fixtures that read the same as before are found; the gate needs
+all of them, so that fails too. The way out is a new sweep, committed with the
+change:
+
+```bash
+uv run ci-triage eval --model openrouter:openai/gpt-oss-120b      # paid, about $0.13
+uv run ci-triage baseline --model openrouter:openai/gpt-oss-120b  # free: report, verdicts, entry
+```
+
+Without names, `eval` scores every run in `fixtures/`, a newly captured one
+included. Give both commands `--exclude <name or pattern>` for a run that is
+being held out.
+
+The CI job needs the captured logs, which are not in git. It is skipped until
+the repository variable `CI_TRIAGE_CORPUS_RELEASE` names a release with a
+`corpus.tar.gz` of `fixtures/`. [ADR 0005](docs/adr/0005-regression-gate-on-confidence-interval.md)
+says what the gate does and does not show.
 
 ### What this corpus can and cannot teach
 
@@ -347,10 +447,12 @@ The default model is `groq:openai/gpt-oss-120b`, on Groq's free tier. Pass
 `google:gemini-3.8-flash`, `ollama:qwen2.5:14b`. Running below the frontier
 is deliberate: a weaker model is what makes the citation check measure anything.
 
-Captured runs land in `fixtures/`. The logs are gitignored — roughly 370 MB
-across 43 runs, all re-fetchable from their run URLs. Each fixture's `meta.json`
-is not: a run URL regenerates its logs, and nothing regenerates a human reading
-them and deciding what broke.
+Captured runs land in `fixtures/`. The logs are gitignored: roughly 370 MB
+across 43 runs. GitHub deletes a run's logs 90 days after the run, so the older
+captures can no longer be fetched again from their run URLs (the August and
+early September runs already answer 410), and the copy on disk is the corpus.
+Each fixture's `meta.json` is checked in: nothing regenerates a human reading
+the logs and deciding what broke.
 
 ## Running it on live runs
 
@@ -662,7 +764,7 @@ followed by a write, 50 runs were claimed 197 times.
 stateDiagram-v2
     [*] --> queued: webhook (INSERT OR IGNORE)
     queued --> running: claim_next (CAS)
-    running --> queued: model quota (429), retried in 30 min<br/>GitHub rate limit, at its reset<br/>or process restart
+    running --> queued: model quota (429), at its retry-after<br/>GitHub rate limit, at its reset<br/>or process restart
     running --> posted: auto-post, every citation verified
     running --> dry_run: same, posting switched off
     running --> no_pr: postable, no open PR
@@ -795,7 +897,7 @@ different failure from a 429 and need different handling:
 | --- | --- | --- |
 | means | the bucket is empty right now | this one request is bigger than the bucket ever holds (8k tokens a minute on the 20b free tier) |
 | waiting fixes it | yes | never |
-| what the service does | defer the run 30 minutes, up to 6 attempts (`store.defer`) | start the conversation again from scratch, once (`RUN_ATTEMPTS`) |
+| what the service does | defer the run for the provider's `retry-after`, or 30 minutes without one, up to 6 attempts (`store.defer`) | start the conversation again from scratch, once (`RUN_ATTEMPTS`) |
 | why that response | the quota resets | request size depends on how long the agent's loop runs: `core__35505915015` answered in 4.1k tokens once and was refused at 9.0k another time |
 
 The lesson for scaling is that a quota has two dimensions: total tokens over a
@@ -807,9 +909,8 @@ calling. Otherwise each worker discovers the limit by hitting it.
 
 **2. GitHub API rate limits.** These are second, and per installation, so they
 shard naturally across the organisations that install the App. Capture is the
-only API-heavy step. One gap: a 403 rate-limit response currently fails the run
-rather than deferring it. The response carries `x-ratelimit-reset`, so it
-should defer to that time, as a model 429 already does.
+only API-heavy step. A rate-limit response defers the run to the time in
+`x-ratelimit-reset`, as a model 429 defers it to `retry-after`.
 
 **3. SQLite's single writer.** This is last, and not soon: a triage makes a
 handful of writes over several minutes. The single-writer lock is what

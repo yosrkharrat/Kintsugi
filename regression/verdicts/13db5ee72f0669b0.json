@@ -1,0 +1,42 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "clippy-nightly fails because the Rust compiler reports error E0532 in pyo3-polars/types.rs, indicating a mismatched pattern for a tuple variant, causing a compile failure.",
+    "reasoning": "The log for the clippy-nightly job shows a compilation error (E0532) where `UnknownKind::Float` is a tuple variant but is used as a unit variant in a match arm. This prevents the crate from compiling, and cargo clippy exits with code 101. This is a deterministic code compile error introduced by the changes, thus a regression.",
+    "evidence": [
+      {
+        "job_name": "clippy-nightly",
+        "log_path": "0_clippy-nightly.txt",
+        "line_start": 1206,
+        "line_end": 1206,
+        "quote": "error[E0532]: expected unit struct, unit variant or constant, found tuple variant `UnknownKind::Float`",
+        "why": "The Rust compiler reports error E0532, which indicates the source code does not compile."
+      },
+      {
+        "job_name": "clippy-nightly",
+        "log_path": "0_clippy-nightly.txt",
+        "line_start": 1278,
+        "line_end": 1278,
+        "quote": "##[error]Process completed with exit code 101.",
+        "why": "Clippy exits with a non\u2011zero code, confirming the compile error caused the job to fail."
+      }
+    ],
+    "suggested_fix": "Update the match in `pyo3-polars/src/types.rs` to use the tuple\u2011variant pattern, e.g. `DataType::Unknown(UnknownKind::Float(_))`, or import the appropriate unit variant if applicable."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the log of 'clippy-nightly'",
+    "read the diff (2 file(s))"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 10452,
+    "output_tokens": 4152,
+    "requests": 3
+  }
+}

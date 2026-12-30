@@ -21,3 +21,4 @@ stays.
 | [0013](0013-reproductions-as-github-actions-jobs.md) | Reproductions run as GitHub Actions jobs, after the verdict only | accepted |
 | [0014](0014-improve-through-releases-not-self-written-memory.md) | The agent improves through versioned releases, never by writing its own memory; every report and trace names its prompt and code version | accepted |
 | [0015](0015-delegation-as-a-detached-child-workflow.md) | Delegation is a detached child workflow, one per pull request, moved by signals | accepted |
+| [0016](0016-freeze-the-sqlite-engine.md) | The SQLite engine is frozen as v1 and the chaos baseline; new features go to Temporal only | proposed; takes effect when Yosr merges it |

@@ -23,6 +23,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ci_triage.agent import EvidenceCheck, TriageResult
+from ci_triage.comment import (
+    comment_marker,
+    decide,
+    render_comment,
+    render_fix_pr,
+    render_note,
+)
 from ci_triage.models import (
     Evidence,
     FailureCategory,
@@ -33,19 +40,10 @@ from ci_triage.models import (
     VerdictEdit,
     WorkflowRun,
 )
-from ci_triage.service import (
-    ReviewConflict,
-    Settings,
-    approve,
-    comment_marker,
-    create_app,
-    decide,
-    render_comment,
-    render_fix_pr,
-    render_note,
-    verify_signature,
-)
+from ci_triage.pipeline import Settings
+from ci_triage.service import ReviewConflict, approve, create_app
 from ci_triage.store import RunRecord, Status, Store
+from ci_triage.webhook import verify_signature
 
 FIXTURE = Path("fixtures/sweep__30005725094")
 pytestmark = pytest.mark.skipif(not FIXTURE.exists(), reason="fixture not captured")
