@@ -808,11 +808,41 @@ def is_answered(fixture: Path | str, *, model: str = MODEL, max_lines: int = 300
     return hit is not None and not _needs_repair_run(ctx, key, hit[0])
 
 
+def ever_answered(fixture: Path | str, *, model: str = MODEL) -> bool:
+    """Whether the cache holds any verdict this model gave on this run, under
+    the current prompt or an earlier one.
+
+    `is_answered` asks whether the current agent's answer can be served, and a
+    prompt edit makes that no. Here the question is whether the run has been
+    seen, and an edit does not undo that. The run is compared by its GitHub id,
+    so a renamed fixture is still the same run. Verdicts stored before
+    2026-12-30 do not name their run; those are found only under the current
+    key.
+    """
+    ctx = TriageContext(Path(fixture))
+    if (CACHE_DIR / f"{_cache_key(ctx, model)}.json").is_file():
+        return True
+    for path in CACHE_DIR.glob("*.json"):
+        try:
+            blob = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if (
+            isinstance(blob, dict)
+            and blob.get("run_id") == ctx.run.id
+            and blob.get("model") == model
+        ):
+            return True
+    return False
+
+
 def _store_verdict(
     key: str,
     verdict: Verdict,
     usage: RunUsage | None,
     *,
+    run_id: int | None = None,
+    model: str | None = None,
     repairs: int = 0,
     first_try: tuple[int, int] | None = None,
     trail: list[str] | tuple[str, ...] = (),
@@ -824,6 +854,10 @@ def _store_verdict(
         "repairs": repairs,
         "trail": list(trail),
     }
+    # Whose verdict this is. The key is a hash and cannot say, and
+    # `ever_answered` has to find it after the prompt behind the key changed.
+    if run_id is not None and model is not None:
+        blob["run_id"], blob["model"] = run_id, model
     if first_try is not None:
         blob["first_try"] = list(first_try)
     if usage is not None:
@@ -1010,7 +1044,8 @@ def triage(
             verdict, usage = run.output, _add(spent, run.usage)
         repairs, first_try = ctx.repairs, earlier_try or ctx.first_try
         trail = tuple(ctx.trail)
-        _store_verdict(key, verdict, usage, repairs=repairs, first_try=first_try, trail=trail)
+        _store_verdict(key, verdict, usage, run_id=ctx.run.id, model=model,
+                       repairs=repairs, first_try=first_try, trail=trail)
         cached = False
 
     checks = check_evidence(ctx, verdict)
