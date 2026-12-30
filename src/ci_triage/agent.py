@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -814,11 +815,41 @@ def is_answered(fixture: Path | str, *, model: str = MODEL, max_lines: int = 300
     return hit is not None and not _needs_repair_run(ctx, key, hit[0])
 
 
+def ever_answered(fixture: Path | str, *, model: str = MODEL) -> bool:
+    """Whether the cache holds any verdict this model gave on this run, under
+    the current prompt or an earlier one.
+
+    `is_answered` asks whether the current agent's answer can be served, and a
+    prompt edit makes that no. Here the question is whether the run has been
+    seen, and an edit does not undo that. The run is compared by its GitHub id,
+    so a renamed fixture is still the same run. Verdicts stored before
+    2026-12-30 do not name their run; those are found only under the current
+    key.
+    """
+    ctx = TriageContext(Path(fixture))
+    if (CACHE_DIR / f"{_cache_key(ctx, model)}.json").is_file():
+        return True
+    for path in CACHE_DIR.glob("*.json"):
+        try:
+            blob = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if (
+            isinstance(blob, dict)
+            and blob.get("run_id") == ctx.run.id
+            and blob.get("model") == model
+        ):
+            return True
+    return False
+
+
 def _store_verdict(
     key: str,
     verdict: Verdict,
     usage: RunUsage | None,
     *,
+    run_id: int | None = None,
+    model: str | None = None,
     repairs: int = 0,
     first_try: tuple[int, int] | None = None,
     trail: list[str] | tuple[str, ...] = (),
@@ -830,6 +861,10 @@ def _store_verdict(
         "repairs": repairs,
         "trail": list(trail),
     }
+    # Whose verdict this is. The key is a hash and cannot say, and
+    # `ever_answered` has to find it after the prompt behind the key changed.
+    if run_id is not None and model is not None:
+        blob["run_id"], blob["model"] = run_id, model
     if first_try is not None:
         blob["first_try"] = list(first_try)
     if usage is not None:
@@ -949,6 +984,7 @@ def triage(
     trace: bool = False,
     cache: bool = True,
     sandbox: Sandbox | None = None,
+    keep_first: Callable[[Exception], bool] | None = None,
 ) -> TriageResult:
     """Triage one captured run end to end.
 
@@ -957,6 +993,11 @@ def triage(
     threshold or tightening `verify_evidence` re-scores every run already
     answered, for free. That split matters on a free tier: the expensive half is
     the half that does not change when you improve the cheap half.
+
+    When a citation repair is cut short, the model's first verdict is returned
+    and cached. A caller that has to know passes `keep_first`: it is given the
+    exception that cut the repair short, and answers whether the first verdict
+    stands. If not, that exception is raised and nothing is cached.
     """
     ctx = TriageContext(Path(fixture), max_lines=max_lines, sandbox=sandbox)
     if trace:
@@ -996,17 +1037,19 @@ def triage(
                     )
                 except Exception as exc:
                     spent = _add(spent, _usage_of(messages))
+                    setattr(exc, SPENT_ATTR, spent)
                     # A repair turn re-sends the whole conversation plus the
                     # answer being repaired, which is what pushes a run over a
                     # per-request cap that its first answer fitted under. The
                     # repair is an offer, never a risk: if it fails, the answer
                     # the model already gave stands, and is held as before.
                     if isinstance(ctx.first_verdict, Verdict):
+                        if keep_first is not None and not keep_first(exc):
+                            raise
                         fallback: Verdict | None = ctx.first_verdict
                         break
                     if attempt < RUN_ATTEMPTS and _worth_another_attempt(exc):
                         continue
-                    setattr(exc, SPENT_ATTR, spent)
                     raise
             fallback = None
             break
@@ -1016,7 +1059,8 @@ def triage(
             verdict, usage = run.output, _add(spent, run.usage)
         repairs, first_try = ctx.repairs, earlier_try or ctx.first_try
         trail = tuple(ctx.trail)
-        _store_verdict(key, verdict, usage, repairs=repairs, first_try=first_try, trail=trail)
+        _store_verdict(key, verdict, usage, run_id=ctx.run.id, model=model,
+                       repairs=repairs, first_try=first_try, trail=trail)
         cached = False
 
     checks = check_evidence(ctx, verdict)

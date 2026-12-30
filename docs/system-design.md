@@ -149,7 +149,9 @@ significantly below that baseline, or whose prompt those verdicts no longer
 answer (ADR 0005). It is written and has not run yet: it waits for the corpus
 to be published as a release asset. Every span, eval report
 and gate result names the agent it came from: a hash of the prompt, tool
-schemas and loop limits, and the commit (ADR 0014). The agent keeps no memory
+schemas and loop limits, and the commit (ADR 0014). The gate's corpus is the one
+the agent was tuned on; `ci-triage first-contact` keeps the out-of-sample rate
+apart, one score per newly captured run. The agent keeps no memory
 of its own between runs; it changes only through a reviewed release.
 
 ## Capacity

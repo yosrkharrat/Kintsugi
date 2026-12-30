@@ -335,7 +335,8 @@ def dashboard_router(
             usage = _add(spent[0], result.usage)
             # Same key as `triage()`: the prompt is the fixture's overview, not
             # whatever the browser sent, so the question is the eval's question.
-            _store_verdict(_cache_key(type(ctx)(ctx.fixture), model_name), verdict, usage)
+            _store_verdict(_cache_key(type(ctx)(ctx.fixture), model_name), verdict, usage,
+                           run_id=ctx.run.id, model=model_name)
             yield DataChunk(type="data-verdict", data={"model": model_name, **_verdict_payload(ctx, verdict, usage)})
 
         async def events() -> AsyncIterator[Any]:
