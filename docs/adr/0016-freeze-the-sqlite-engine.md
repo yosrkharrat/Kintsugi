@@ -60,7 +60,8 @@ posting rule, the comment, the settings and the GitHub calls from
 
 - The engines will drift apart. A feature of the Temporal engine is missing on
   the other, and the dashboard, which reads either, has to live with that.
-- A few hundred lines of v1, and their tests, are still kept green.
+- About 1,850 lines of v1 (`service.py` and `store.py`), and their tests, are
+  still kept green.
 - `ci-triage serve` still starts the SQLite engine by default. Changing the
   default is a change in behaviour, and is left for the removal.
 - Removal is smaller but not free. The status enums that both engines and the
