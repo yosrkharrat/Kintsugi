@@ -28,7 +28,7 @@ from test_delegation import (
 from ci_triage.delegate import PullInfo, fix_branch
 from ci_triage.github import load_fixture
 from ci_triage.models import WorkflowRun
-from ci_triage.service import Settings
+from ci_triage.pipeline import Settings
 from ci_triage.temporal.activities import Activities
 from ci_triage.temporal.contracts import (
     Capture,

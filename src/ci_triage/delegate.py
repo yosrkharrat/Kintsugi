@@ -1,8 +1,9 @@
 """Handing a diagnosed failure to Claude, and deciding when it is fixed.
 
 Everything here is pure: what may be delegated, what Claude is told, and
-whether a later run counts as fixed. The service does the I/O around it
-(`service.py`), and the diff guard (`guard.py`) checks what Claude changed.
+whether a later run counts as fixed. The I/O around it is elsewhere
+(`fixrun.py`, `pipeline.py` and the two engines), and the diff guard
+(`guard.py`) checks what Claude changed.
 
 The bar for delegating is the bar for posting, raised. A diagnosis is handed
 over only when it is a `regression` or a `dependency`, every one of its citations was found in

@@ -26,9 +26,9 @@ from temporalio.exceptions import ApplicationError  # noqa: E402
 from temporalio.testing import WorkflowEnvironment  # noqa: E402
 from temporalio.worker import Worker  # noqa: E402
 
+from ci_triage.comment import AUTO_REVIEWER  # noqa: E402
 from ci_triage.github import load_fixture  # noqa: E402
 from ci_triage.models import Evidence, FixPlan, Verdict, route  # noqa: E402
-from ci_triage.service import AUTO_REVIEWER  # noqa: E402
 from ci_triage.store import DelegationStatus, Status  # noqa: E402
 from ci_triage.temporal.contracts import (  # noqa: E402
     Capture,

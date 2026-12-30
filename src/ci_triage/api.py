@@ -3,7 +3,8 @@
 The dashboard is a Next.js app in `dashboard/`, and this is its only door into
 the agent. Everything here sits behind the same bearer token as the review
 endpoints: the Next.js server holds it and the browser never sees it, because
-one of these routes spends model quota and the rest serve logs.
+one of these routes spends model quota and the rest serve logs. That check, and
+the body of a review, are here for both intakes to use.
 
     GET  /api/fixtures                   the corpus, with each model's last scored verdict
     GET  /api/fixtures/{name}            one run: overview, failed jobs, label, verdicts
@@ -33,14 +34,16 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from ci_triage.github import load_fixture
+from ci_triage.models import VerdictEdit
 
 if TYPE_CHECKING:
     from pydantic_ai.agent import AgentRunResult
 
     from ci_triage.models import Verdict
-    from ci_triage.service import Settings
+    from ci_triage.pipeline import Settings
     from ci_triage.store import Store
 
 #: Where the corpus and the eval reports live, relative to the service's cwd.
@@ -57,6 +60,23 @@ def require_token(settings: Settings, authorization: str | None) -> None:
     expected = f"Bearer {settings.review_token}".encode()
     if not hmac.compare_digest((authorization or "").encode(), expected):
         raise HTTPException(401, "bad token")
+
+
+class ReviewRequest(BaseModel):
+    #: Shown in the posted comment as an @-mention, so held to the shape of a
+    #: GitHub login rather than trusted as free text.
+    reviewer: str = Field(pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+    note: str | None = Field(default=None, max_length=2000)
+    #: Approve with changed words (the "edit" decision). Only with an approval
+    #: of a run; refused anywhere else.
+    edit: VerdictEdit | None = None
+
+
+def no_edit(review: ReviewRequest) -> None:
+    """Refuse an edit anywhere but a run's approval: rejecting posts nothing,
+    and a delegation's brief is the diagnosis as the agent gave it."""
+    if review.edit is not None:
+        raise HTTPException(422, "an edit goes with an approval of a run, nowhere else")
 
 
 def resolve_fixture(name: str, roots: list[Path]) -> Path:
@@ -127,8 +147,8 @@ def _action_outcome(ctx: Any, verdict: Verdict, evidence_ok: bool) -> dict:
     is held back from what is posted, the rest is routed on its own merits, and
     a citation that fails verification blocks the post whatever the route.
     """
+    from ci_triage.comment import render_comment
     from ci_triage.models import Route, route
-    from ci_triage.service import render_comment
 
     postable = verdict.model_copy(update={"suggested_fix": None})
     dest, reason = route(postable)

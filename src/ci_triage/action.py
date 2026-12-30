@@ -10,7 +10,7 @@ workflow on the event the service would have been sent, with a token scoped to
 the repo, so there is no signature to check, no queue and no App to install —
 the same capture, the same agent and the same posting rule, in one process.
 
-The posting rule is the service's own (`service.decide`), unchanged: **a verdict
+The posting rule is the service's own (`comment.decide`), unchanged: **a verdict
 whose citations do not all verify is never posted on a pull request**. Without a
 review queue to hold it, such a verdict still goes to the job summary, marked for
 what it is, so a person who opens the run can read it and judge it.
@@ -35,16 +35,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from ci_triage.comment import comment_marker, decide, render_comment
 from ci_triage.github import GitHubClient, load_fixture, save_fixture
 from ci_triage.models import Route, WorkflowRun, route
 from ci_triage.prose import code, fenced, inert, inert_line
-from ci_triage.service import (
-    TRIAGE_CONCLUSIONS,
-    comment_marker,
-    decide,
-    render_comment,
-)
 from ci_triage.store import Status
+from ci_triage.webhook import TRIAGE_CONCLUSIONS
 
 if TYPE_CHECKING:
     from ci_triage.agent import TriageResult

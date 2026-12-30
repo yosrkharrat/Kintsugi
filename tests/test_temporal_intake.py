@@ -16,7 +16,7 @@ from temporalio.common import WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
-from ci_triage.service import Settings
+from ci_triage.pipeline import Settings
 from ci_triage.temporal.contracts import FixRun, RunRef, TriageOptions
 from ci_triage.temporal.intake import create_app
 

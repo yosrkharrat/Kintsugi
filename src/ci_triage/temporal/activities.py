@@ -20,7 +20,7 @@ from temporalio.exceptions import ApplicationError
 
 from ci_triage.failures import classify
 from ci_triage.github import load_fixture, save_fixture
-from ci_triage.service import GitHubPipeline, Settings
+from ci_triage.pipeline import GitHubPipeline, Settings
 from ci_triage.temporal.contracts import (
     Capture,
     CitationCheck,
@@ -208,7 +208,7 @@ class Activities:
         refusing a second delegation workflow with the PR's id.
         """
         from ci_triage.delegate import eligible, failed_job_names, fix_branch
-        from ci_triage.service import _brief_inputs, failing_setup
+        from ci_triage.fixrun import brief_inputs, failing_setup
 
         run, ref = req.capture.run, req.capture.ref
 
@@ -227,7 +227,7 @@ class Activities:
                 return Target(ok=False, reason=f"branch {branch} already exists")
             fixture = Path(req.capture.fixture)
             _, jobs, _ = load_fixture(fixture)
-            command, files = _brief_inputs(fixture)
+            command, files = brief_inputs(fixture)
             return Target(
                 ok=True, reason="eligible", failed_jobs=failed_job_names(jobs),
                 command=command, files=files,
@@ -302,7 +302,7 @@ class Activities:
     @activity.defn(name="fix_workflow_outcome")
     @typed
     async def fix_workflow_outcome(self, req: FixWorkflowRequest) -> FixWorkflowDone:
-        from ci_triage.service import fix_workflow_outcome
+        from ci_triage.fixrun import fix_workflow_outcome
 
         def judge() -> FixWorkflowDone:
             run = self.pipeline.get_run(req.on, req.run_id)
@@ -316,8 +316,8 @@ class Activities:
     @typed
     async def judge_fix_run(self, req: JudgeRequest) -> Judgement:
         """Whether a CI run on the fix branch fixed it: CI, the diff guard, and
-        the sandbox when there is one (`service.judge_fix_run`)."""
-        from ci_triage.service import judge_fix_run
+        the sandbox when there is one (`fixrun.judge_fix_run`)."""
+        from ci_triage.fixrun import judge_fix_run
 
         def judge() -> Judgement:
             run = self.pipeline.get_run(req.on, req.run_id)

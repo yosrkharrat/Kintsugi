@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 
 import ci_triage.agent as agent_mod
 from ci_triage.api import resolve_fixture
-from ci_triage.service import Settings, create_app
+from ci_triage.pipeline import Settings
+from ci_triage.service import create_app
 
 FIXTURE = Path("fixtures/sweep__30005725094")
 pytestmark = pytest.mark.skipif(not FIXTURE.exists(), reason="fixture not captured")

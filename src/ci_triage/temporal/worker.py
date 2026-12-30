@@ -12,7 +12,7 @@ from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 
-from ci_triage.service import Settings
+from ci_triage.pipeline import Settings
 from ci_triage.temporal.contracts import TASK_QUEUE
 
 log = logging.getLogger("ci_triage.temporal")

@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 
 from ci_triage.catchup import catch_up
 from ci_triage.github import GitHubError
-from ci_triage.service import verify_signature
+from ci_triage.webhook import verify_signature
 
 SINCE = datetime(2026, 12, 4, tzinfo=UTC)
 HOOK = "https://smee.io/abc"

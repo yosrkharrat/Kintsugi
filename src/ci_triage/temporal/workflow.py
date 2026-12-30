@@ -41,9 +41,9 @@ from temporalio.exceptions import ActivityError, ApplicationError, WorkflowAlrea
 from temporalio.workflow import ParentClosePolicy
 
 with workflow.unsafe.imports_passed_through():
+    from ci_triage.comment import AUTO_REVIEWER, comment_marker, decide, render_comment
     from ci_triage.failures import Failure, FailureKind
     from ci_triage.models import FailureCategory, Route
-    from ci_triage.service import AUTO_REVIEWER, comment_marker, decide, render_comment
     from ci_triage.store import Status
     from ci_triage.temporal.contracts import (
         Capture,

@@ -695,7 +695,8 @@ def serve(
 
     import uvicorn
 
-    from ci_triage.service import Settings, create_app
+    from ci_triage.pipeline import Settings
+    from ci_triage.service import create_app
 
     if engine not in {"sqlite", "temporal"}:
         console.print(f"[red]--engine must be sqlite or temporal, not {engine!r}[/red]")
@@ -736,7 +737,7 @@ def worker(
 
     import logging
 
-    from ci_triage.service import Settings
+    from ci_triage.pipeline import Settings
     from ci_triage.temporal.worker import main as run_worker
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
