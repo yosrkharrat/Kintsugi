@@ -7,6 +7,8 @@
     ci-triage plan <fixture>       plan the fix for a diagnosed run, and check the plan
     ci-triage label <fixture>      record human ground truth for the eval set
     ci-triage eval                 score the agent over the whole corpus
+    ci-triage gate <report>        fail if a report's citations got significantly worse
+    ci-triage baseline             record the sweep in the cache as what the gate compares with
     ci-triage ls                   list fixtures and their labels
     ci-triage backfill             add history.json to older fixtures
     ci-triage serve                run the webhook service for live runs
@@ -853,6 +855,56 @@ def gate(
     print(result.render())
     if not result.passed:
         raise typer.Exit(1)
+
+
+@app.command("baseline")
+def record_baseline(
+    model: str | None = typer.Option(None, "--model", "-m", help="Provider:model whose sweep to record"),
+    exclude: list[str] = typer.Option(
+        [], "--exclude", help="A captured run to leave out, by name or pattern; repeatable"
+    ),
+    report: Path | None = typer.Option(
+        None, "--json", help="Where the report goes; reports/eval-<model>-<date>.json by default"
+    ),
+) -> None:
+    """Record the sweep in the verdict cache as the regression baseline.
+
+    Writes the eval report, the verdicts under regression/verdicts/ and the
+    model's entry in regression/baseline.json from one scoring, so they cannot
+    disagree. Commit all three. Never calls a model: run `ci-triage eval` first.
+
+    Exit 1, with nothing written, when any run of the corpus is unanswered or
+    has no logs here.
+    """
+    # As `eval` loads them, so both read the same cache and default model.
+    load_dotenv(".env.local")
+    load_dotenv(".env")
+    os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
+    from ci_triage.agent import MODEL
+    from ci_triage.baseline import VERDICTS, NotRecordable, corpus, record
+    from ci_triage.gate import BASELINE
+
+    chosen = model or MODEL
+    try:
+        paths, left_out = corpus(FIXTURES, exclude=exclude)
+        print(f"scoring {len(paths)} fixture(s) with {chosen}, from the cache")
+        done = record(paths, model=chosen, left_out=left_out, report=report)
+    except NotRecordable as exc:
+        console.print(f"[red]not recorded:[/red] {exc}", soft_wrap=True, highlight=False)
+        raise typer.Exit(1) from None
+
+    print(f"wrote {done.report}")
+    print(f"wrote {done.verdicts} verdicts to {VERDICTS}, removed {len(done.removed)} stale")
+    print(f"wrote {BASELINE}: {done.entry.verified}/{done.entry.cited} for {chosen}, "
+          f"prompt {done.entry.prompt_version}")
+    if done.replaced and done.against_replaced:
+        print(f"\nagainst the entry it replaces "
+              f"({done.replaced.verified}/{done.replaced.cited}):")
+        print(done.against_replaced.render())
+    if not done.against_itself.passed:
+        console.print("\n[red]the gate will fail on this sweep:[/red] "
+                      + "; ".join(done.against_itself.reasons), soft_wrap=True, highlight=False)
 
 
 @app.command()
