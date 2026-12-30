@@ -71,8 +71,9 @@ jobs:
   # or a cloud. The answers are the baseline sweep's, in regression/verdicts/,
   # filed under a hash of everything the model is shown. A change that leaves
   # the prompt, the log reduction and the tools' limits alone is scored in a
-  # minute for free. One that touches them finds no answers and fails with
-  # "only 0 fixtures answered", until its author sweeps again and commits what
+  # minute for free. One that touches them finds no answer for the fixtures it
+  # changed (for all of them, if it touched the prompt) and fails with "only N
+  # fixtures answered", until its author sweeps again and commits what
   # `ci-triage baseline` writes.
   #
   # Skipped until the repository variable CI_TRIAGE_CORPUS_RELEASE names the

@@ -111,7 +111,8 @@ def record(
         raise NotRecordable(
             f"{len(swept.errored)} of {len(fixtures)} fixture(s) have no verdict from {model} "
             f"for the agent as it is now ({_some([s.fixture for s in swept.errored])}). "
-            f"Finish the sweep first: ci-triage eval --model {model}")
+            f"Either sweep them: ci-triage eval --model {model} <names>; "
+            "or, for runs held out on purpose, leave them out here: --exclude <name>")
     if swept.stopped_early or len(swept.scores) != len(fixtures):
         raise NotRecordable(f"the sweep stopped early: {swept.stopped_early}")
     if not swept.cited:
@@ -119,7 +120,11 @@ def record(
 
     used = {f.name: f.read_bytes() for f in (verdict_file(p, model=model) for p in fixtures)}
     entries: list[dict] = json.loads(baseline.read_text()) if baseline.exists() else []
-    stale = _stale(verdicts, used, fixtures, [e["model"] for e in entries if e["model"] != model])
+    # Other models are looked up on the runs left out here too: they are left out
+    # of this sweep, not of theirs.
+    root = fixtures[0].parent
+    captured = [*fixtures, *(p for p in find_fixtures(root) if p.name in left_out)]
+    stale = _stale(verdicts, used, captured, [e["model"] for e in entries if e["model"] != model])
 
     day = f"{swept.started_at:%Y-%m-%d}"
     report = report or report_path(model, day)

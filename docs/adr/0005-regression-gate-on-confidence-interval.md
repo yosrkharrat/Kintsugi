@@ -56,7 +56,8 @@ Now the job calls no model and no cloud:
 
 - **The verdicts of the baseline sweep are in git**, under
   `regression/verdicts/`: 43 files, 172 KB, in the form the cache writes.
-  Their content was already public in the sweep's report. What is said above
+  The verdicts were already public in the sweep's report; what is new is the
+  list of what the agent read, which is job names and counts. What is said above
   about restoring the cache in CI, and about a paid model key, no longer holds.
 - **The corpus comes from a release asset** of this repository,
   `corpus.tar.gz`, read with the workflow's own token. The repository variable
@@ -67,8 +68,8 @@ Now the job calls no model and no cloud:
 
 A change that leaves the model's inputs alone is scored in under a minute,
 the citation check and the routing included. One that changes them finds no
-verdicts, and fails with "only 0 fixtures answered" until its author sweeps the
-corpus (about $0.13 on OpenRouter) and commits the result in the same pull
+verdict for the fixtures it touched (all 43, for a prompt change), and fails
+with "only N fixtures answered" until its author sweeps the corpus (about $0.13 on OpenRouter) and commits the result in the same pull
 request.
 
 What this costs:

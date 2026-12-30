@@ -330,14 +330,20 @@ CI_TRIAGE_CACHE=regression/verdicts uv run ci-triage eval --cached-only \
 uv run ci-triage gate gate-report.json
 ```
 
-Change the prompt, the excerpts or a tool's limits and no verdict is found
-under the new hashes, so the gate fails with "only 0 fixtures answered". The
-way out is a new sweep, committed with the change:
+Change the prompt and no verdict is found under the new hashes, so the gate
+fails with "only 0 fixtures answered". Change the excerpts or a tool's limits
+and only the fixtures that read the same as before are found; the gate needs
+all of them, so that fails too. The way out is a new sweep, committed with the
+change:
 
 ```bash
 uv run ci-triage eval --model openrouter:openai/gpt-oss-120b      # paid, about $0.13
 uv run ci-triage baseline --model openrouter:openai/gpt-oss-120b  # free: report, verdicts, entry
 ```
+
+Without names, `eval` scores every run in `fixtures/`, a newly captured one
+included. Give both commands `--exclude <name or pattern>` for a run that is
+being held out.
 
 The CI job needs the captured logs, which are not in git. It is skipped until
 the repository variable `CI_TRIAGE_CORPUS_RELEASE` names a release with a

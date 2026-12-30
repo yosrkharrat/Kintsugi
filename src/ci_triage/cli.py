@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 import shutil
 from datetime import UTC, datetime, timedelta
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import httpx
@@ -342,6 +343,9 @@ def run_eval_command(
     model: str | None = typer.Option(None, "--model", "-m", help="Provider:model to score"),
     max_lines: int = typer.Option(300, help="Line budget per log excerpt"),
     limit: int | None = typer.Option(None, "--limit", "-n", help="Stop after this many fixtures"),
+    exclude: list[str] = typer.Option(
+        [], "--exclude", help="A captured run to leave out, by name or pattern; repeatable"
+    ),
     labelled: bool = typer.Option(
         False, "--labelled", help="Only fixtures carrying a human label"
     ),
@@ -389,6 +393,13 @@ def run_eval_command(
     if missing:
         console.print(f"[red]not a captured fixture:[/red] {', '.join(p.name for p in missing)}")
         raise typer.Exit(1)
+    for pattern in exclude:
+        kept = [p for p in paths if not fnmatchcase(p.name, pattern)]
+        if len(kept) == len(paths):
+            # A typo here would send a run held out on purpose to a paid model.
+            console.print(f"[red]--exclude {pattern} matches none of the runs to score[/red]")
+            raise typer.Exit(1)
+        paths = kept
     if not paths:
         console.print("[yellow]no fixtures to score[/yellow]")
         raise typer.Exit(1)

@@ -143,6 +143,18 @@ def test_stale_verdicts_go_and_another_models_live_ones_stay(repo) -> None:
     assert {p.name for p in verdicts.iterdir()} == mine | {theirs.name}
 
 
+def test_leaving_a_run_out_does_not_drop_another_models_verdict_for_it(repo) -> None:
+    verdicts = Path("regression/verdicts")
+    verdicts.mkdir()
+    theirs = {_answer(run, model=OTHER["model"]) for run in ("run__1", "run__2")}
+    for path in theirs:
+        shutil.copy(path, verdicts)
+    mine = _answer("run__1").name
+    result = _baseline("--exclude", "run__2")
+    assert result.exit_code == 0 and "removed 0 stale" in result.output
+    assert {p.name for p in verdicts.iterdir()} == {p.name for p in theirs} | {mine}
+
+
 def test_the_committed_verdicts_can_be_the_cache(repo, monkeypatch) -> None:
     """A change to the citation check is recorded from the committed verdicts:
     the model is asked nothing new, so there is no other cache to read."""
@@ -178,6 +190,28 @@ def _refused(because: str, *args: str) -> None:
 def test_an_incomplete_sweep_is_refused(repo) -> None:
     _answer("run__1")
     _refused("1 of 2 fixture(s) have no verdict")
+
+
+def test_the_refusal_names_both_ways_out(repo) -> None:
+    """The unanswered run may be one held out on purpose, and "finish the sweep"
+    alone would send it to a paid model."""
+    _answer("run__1")
+    said = " ".join(_baseline().output.split())
+    assert "run__2" in said and "--exclude <name>" in said
+
+
+def test_eval_leaves_out_what_it_is_told_to(repo, monkeypatch) -> None:
+    monkeypatch.setattr(cli, "FIXTURES", Path("fixtures"))
+    _answer("run__1"), _answer("run__2")
+
+    def scored(*args: str):
+        return CliRunner().invoke(cli.app, ["eval", "--cached-only", "--model", MODEL, *args])
+
+    left = scored("--exclude", "run__2*")
+    assert left.exit_code == 0 and "scoring 1 fixture(s)" in left.output
+    assert "run__2" not in left.output
+    typo = scored("--exclude", "run_2")
+    assert typo.exit_code == 1 and "matches none" in typo.output
 
 
 def test_a_verdict_still_to_be_repaired_does_not_count_as_answered(repo) -> None:
@@ -268,6 +302,11 @@ def test_the_committed_verdicts_are_the_ones_the_baseline_was_measured_on() -> N
     def same(verdicts) -> Counter[str]:
         return Counter(json.dumps(v, sort_keys=True) for v in verdicts)
 
+    # Contained, not equal: the directory may hold other models' verdicts too.
     committed = [json.loads(p.read_text())["verdict"]
                  for p in (ROOT / "regression" / "verdicts").glob("*.json")]
-    assert same(committed) == same(s["verdict"] for s in report["scores"])
+    assert same(s["verdict"] for s in report["scores"]) <= same(committed)
+    cited = {e["source"].split(": ")[0] for e in json.loads((ROOT / BASELINE).read_text())}
+    recorded = same(s["verdict"] for r in cited
+                    for s in json.loads((ROOT / r).read_text())["scores"] if s.get("verdict"))
+    assert same(committed) <= recorded, "a verdict no baseline entry was measured on"
