@@ -110,8 +110,11 @@ class RateLimited(GitHubError):
 
 def rate_limit(r: httpx.Response) -> RateLimited | None:
     """The `RateLimited` a response amounts to, or None when it is not one."""
-    if r.status_code not in (403, 429):
-        return None
+    return _limit_in(r) if r.status_code in (403, 429) else None
+
+
+def _limit_in(r: httpx.Response) -> RateLimited | None:
+    """The limit a refusal's headers describe, whatever its status."""
     now = datetime.now(UTC)
     if retry := r.headers.get("retry-after"):
         try:
@@ -121,17 +124,12 @@ def rate_limit(r: httpx.Response) -> RateLimited | None:
         except ValueError:
             pass
     if r.headers.get("x-ratelimit-remaining") == "0" or r.status_code == 429:
-        return _until_reset(r)
+        try:
+            reset = datetime.fromtimestamp(int(r.headers.get("x-ratelimit-reset", "")), UTC)
+        except ValueError:
+            reset = now + timedelta(minutes=1)
+        return RateLimited(f"rate limited; resets at {reset:%H:%M:%S} UTC", max(reset, now))
     return None
-
-
-def _until_reset(r: httpx.Response) -> RateLimited:
-    now = datetime.now(UTC)
-    try:
-        reset = datetime.fromtimestamp(int(r.headers.get("x-ratelimit-reset", "")), UTC)
-    except ValueError:
-        reset = now + timedelta(minutes=1)
-    return RateLimited(f"rate limited; resets at {reset:%H:%M:%S} UTC", max(reset, now))
 
 
 def parse_run_ref(ref: str) -> tuple[str, str, int]:
@@ -371,12 +369,16 @@ class GitHubClient:
         if limited := rate_limit(r):
             raise limited
         if r.status_code < 400:
-            answer = r.json()
-            if any(e.get("type") == "RATE_LIMITED" for e in answer.get("errors") or []):
-                raise _until_reset(r)
-            viewer = (answer.get("data") or {}).get("viewer") or {}
+            viewer = (r.json().get("data") or {}).get("viewer") or {}
             if (id := viewer.get("databaseId")) is not None:
                 return int(id)
+            # GraphQL can refuse for rate with a 200. When no header says how
+            # long to wait, GitHub asks for at least a minute.
+            if limited := _limit_in(r):
+                raise limited
+            if "rate limit" in r.text.lower():
+                raise RateLimited("secondary rate limit; no time given",
+                                  datetime.now(UTC) + timedelta(minutes=1))
         elif r.status_code >= 500:
             r.raise_for_status()
         raise GitHubError(f"GitHub did not say which account this token is: {r.status_code} {r.text[:200]}")

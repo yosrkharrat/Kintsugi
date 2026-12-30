@@ -7,6 +7,8 @@ the naming rules so that failure mode cannot come back unnoticed.
 
 import json
 import os
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -225,17 +227,30 @@ def test_nothing_is_written_when_github_will_not_say_who_we_are(answer: httpx.Re
     assert pr.writes == []
 
 
-@pytest.mark.parametrize("answer", [
-    httpx.Response(403, headers={"retry-after": "30"}),
-    # GraphQL reports its own limit as an error inside a 200.
-    httpx.Response(200, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "4102444800"},
-                   json={"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}),
+IN_2100 = 4102444800
+SECONDARY = {"errors": [{"message": "You have exceeded a secondary rate limit."}]}
+
+
+@pytest.mark.parametrize(("answer", "seconds"), [
+    (httpx.Response(403, headers={"retry-after": "30"}), 30),
+    # GraphQL also reports its limits as errors inside a 200.
+    (httpx.Response(200, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(IN_2100)},
+                    json={"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]}),
+     IN_2100 - time.time()),
+    (httpx.Response(200, headers={"retry-after": "30"}, json=SECONDARY), 30),
+    # The hourly quota is not what ran out, so its reset is not the time to wait for.
+    (httpx.Response(200, headers={"x-ratelimit-remaining": "4000", "x-ratelimit-reset": str(IN_2100)},
+                    json=SECONDARY), 60),
 ])
-def test_a_rate_limit_while_asking_who_we_are_is_still_a_rate_limit(answer: httpx.Response):
+def test_a_rate_limit_while_asking_who_we_are_says_when_to_come_back(
+    answer: httpx.Response, seconds: float
+):
     """The service defers a rate-limited run to the reset instead of failing it."""
     pr = PullRequest(_comment(1, US, f"{RUN}\nfirst attempt"), viewer=answer)
-    with pytest.raises(RateLimited):
+    with pytest.raises(RateLimited) as limited:
         pr.client.upsert_comment("o", "r", 4, f"{RUN}\nsecond attempt", RUN)
+    wait = (limited.value.reset - datetime.now(UTC)).total_seconds()
+    assert wait == pytest.approx(seconds, abs=20)
     assert pr.writes == []
 
 
