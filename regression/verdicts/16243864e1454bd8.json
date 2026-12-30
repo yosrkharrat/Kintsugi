@@ -1,0 +1,65 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "Pyright type\u2011checking fails due to overload mismatches for `tool_plain` in `tests/test_tools.py`, causing the quality\u2011checks job to exit with error.",
+    "reasoning": "The quality checks job runs pyright, which reports two errors indicating that the arguments passed to `tool_plain` do not match any declared overloads. These errors cause the make target `typecheck-pyright` to exit with a non\u2011zero status, which propagates as a job failure. This is a deterministic code error, i.e., a regression, not a flaky or infra issue.",
+    "evidence": [
+      {
+        "job_name": "quality checks",
+        "log_path": "26_quality checks.txt",
+        "line_start": 1291,
+        "line_end": 1291,
+        "quote": "/home/runner/work/pydantic-ai/pydantic-ai/tests/test_tools.py:1111:13 - error: No overloads for \"tool_plain\" match the provided arguments",
+        "why": "Shows pyright reporting a type\u2011checking error in a test file"
+      },
+      {
+        "job_name": "quality checks",
+        "log_path": "26_quality checks.txt",
+        "line_start": 1292,
+        "line_end": 1292,
+        "quote": "   \u00a0\u00a0Argument types: ((x: int) -> str, Literal['google']) (reportCallIssue)",
+        "why": "Details the mismatched argument types that pyright could not resolve"
+      },
+      {
+        "job_name": "quality checks",
+        "log_path": "26_quality checks.txt",
+        "line_start": 1294,
+        "line_end": 1295,
+        "quote": "2 errors, 0 warnings, 0 informations",
+        "why": "Summarizes that pyright found errors, causing the step to fail"
+      },
+      {
+        "job_name": "quality checks",
+        "log_path": "26_quality checks.txt",
+        "line_start": 1296,
+        "line_end": 1296,
+        "quote": "make[1]: *** [Makefile:53: typecheck-pyright] Error 1",
+        "why": "The make target aborts due to pyright errors, propagating a non\u2011zero exit code"
+      },
+      {
+        "job_name": "quality checks",
+        "log_path": "26_quality checks.txt",
+        "line_start": 1312,
+        "line_end": 1312,
+        "quote": "##[error]Process completed with exit code 1.",
+        "why": "The overall job reports failure because of the earlier pyright error"
+      }
+    ],
+    "suggested_fix": "Adjust the calls to `tool_plain` so that their arguments match one of the defined overload signatures (e.g., ensure the second argument is a valid literal expected by the overload) or update the overload definitions if the intended usage is new."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the log of 'quality checks'"
+  ],
+  "first_try": [
+    5,
+    5
+  ],
+  "usage": {
+    "input_tokens": 5107,
+    "output_tokens": 1764,
+    "requests": 2
+  }
+}

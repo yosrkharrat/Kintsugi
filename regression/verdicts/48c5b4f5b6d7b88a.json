@@ -1,0 +1,33 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.97,
+    "summary": "The compare job detected differences in stable analysis files, causing it to exit with code 1, indicating unintended changes to the repository\u2019s stable code style.",
+    "reasoning": "The job 'compare / assert-no-changes' checks that no stable code style changes are introduced. The log shows a summary of changes, explicitly reports 'Differences found.', prints a warning to verify no unintentional changes, and then fails with exit code 1. This deterministic failure is caused by the PR altering stable code style, therefore it is a regression.",
+    "evidence": [
+      {
+        "job_name": "compare / assert-no-changes",
+        "log_path": "1_compare _ assert-no-changes.txt",
+        "line_start": 552,
+        "line_end": 554,
+        "quote": "Differences found.\nPlease verify you didn't change the stable code style unintentionally!\n##[error]Process completed with exit code 1.",
+        "why": "Shows that the job found changes and failed, proving the repository code changed unexpectedly."
+      }
+    ],
+    "suggested_fix": "Revert the unintended stable code style changes or adjust the workflow expectations if the changes are intentional."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the log of 'compare / assert-no-changes'"
+  ],
+  "first_try": [
+    1,
+    1
+  ],
+  "usage": {
+    "input_tokens": 4960,
+    "output_tokens": 1331,
+    "requests": 2
+  }
+}

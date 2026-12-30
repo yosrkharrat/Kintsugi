@@ -1,0 +1,41 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.96,
+    "summary": "A test in the server orchestration suite timed out (>90s) causing the job to fail, indicating a regression in the code.",
+    "reasoning": "The job logs show a single test, `TestWorkerChannelCleanupDispatcher.test_multiple_workers_receive_distinct_messages`, exceeded the pytest-timeout limit and failed, causing the entire test suite to exit with a non-zero status. This deterministic failure points to a regression introduced by recent code changes rather than flaky behavior or CI infra issues. No signs of missing secrets, environment problems, or external dependency failures are present in the logs. The failure is reproducible (same test fail on this run) and not a transient network/outage condition, so the appropriate label is a regression.",
+    "evidence": [
+      {
+        "job_name": "Canonical Tests: group 16/18 - python:3.12, postgres:14",
+        "log_path": "1_Canonical Tests group 16_18 - python3.12, postgres14.txt",
+        "line_start": 3302,
+        "line_end": 3303,
+        "quote": "waiter.acquire()\nE               Failed: Timeout (>90.0s) from pytest-timeout.",
+        "why": "Shows the test block hung on acquiring a lock and hit the pytest-timeout limit, leading to failure."
+      },
+      {
+        "job_name": "Canonical Tests: group 16/18 - python:3.12, postgres:14",
+        "log_path": "1_Canonical Tests group 16_18 - python3.12, postgres14.txt",
+        "line_start": 3528,
+        "line_end": 3528,
+        "quote": "FAILED tests/server/orchestration/api/test_worker_channel_cleanup_dispatcher.py::TestWorkerChannelCleanupDispatcher::test_multiple_workers_receive_distinct_messages - Failed: Timeout (>90.0s) from pytest-timeout.",
+        "why": "Summarizes the test failure and confirms it caused the job to exit with a non-zero code."
+      }
+    ],
+    "suggested_fix": "Investigate the deadlock or long\u2011running operation in the worker channel cleanup dispatcher (test_multiple_workers_receive_distinct_messages). Reduce the wait time, ensure proper lock release, or increase the timeout if appropriate, and add assertions to prevent indefinite blocking."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the logs: 1 failed job(s), 1 distinct failure(s)"
+  ],
+  "first_try": [
+    2,
+    2
+  ],
+  "usage": {
+    "input_tokens": 6169,
+    "output_tokens": 1798,
+    "requests": 2
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "verdict": {
+    "category": "regression",
+    "confidence": 0.94,
+    "summary": "The CI fails because the test `unix::symlink_inside_project` panics, indicating a regression in file\u2011watching logic.",
+    "reasoning": "Both the regular and release cargo test jobs abort with a failing test `ty::file_watching unix::symlink_inside_project`. The panic shows that an unexpected symlink inside the project is indexed. This failure is deterministic across jobs and matches recent code changes that altered program/file resolution, suggesting the repository's own code introduced a regression. No evidence points to flaky behavior, external infra, or dependency changes.",
+    "evidence": [
+      {
+        "job_name": "cargo test (linux)",
+        "log_path": "34_cargo test (linux).txt",
+        "line_start": 7582,
+        "line_end": 7582,
+        "quote": "FAIL [   0.090s] (6261/9310) ty::file_watching unix::symlink_inside_project",
+        "why": "The test `unix::symlink_inside_project` failed, causing the job to error."
+      },
+      {
+        "job_name": "cargo test (linux)",
+        "log_path": "34_cargo test (linux).txt",
+        "line_start": 7597,
+        "line_end": 7598,
+        "quote": "thread 'unix::symlink_inside_project' (60408) panicked at crates/ty/tests/file_watching.rs:2023:14:\nIndexed project files contains '/tmp/.tmpqNpUYz/project/bar/baz.py' which was not expected.",
+        "why": "The panic reveals that the code incorrectly indexed a symlink inside the project, a bug introduced by recent changes."
+      },
+      {
+        "job_name": "cargo test (linux, release)",
+        "log_path": "38_cargo test (linux, release).txt",
+        "line_start": 7629,
+        "line_end": 7629,
+        "quote": "FAIL [   0.068s] (6708/9306) ty::file_watching unix::symlink_inside_project",
+        "why": "The same test fails in the release configuration, confirming the failure is due to repository code."
+      },
+      {
+        "job_name": "cargo test (linux, release)",
+        "log_path": "38_cargo test (linux, release).txt",
+        "line_start": 7644,
+        "line_end": 7645,
+        "quote": "thread 'unix::symlink_inside_project' (64037) panicked at crates/ty/tests/file_watching.rs:2023:14:\nIndexed project files contains '/tmp/.tmpN0HbhJ/project/bar/baz.py' which was not expected.",
+        "why": "The panic matches the debug build failure, showing a consistent regression."
+      }
+    ],
+    "suggested_fix": "Review the recent changes to file watching / program resolution (e.g., the new `program_for_dependency` logic) and adjust it so that symlinks inside the project are not incorrectly indexed, or update the `unix::symlink_inside_project` test if the new behavior is intentional."
+  },
+  "repair_policy": 2,
+  "repairs": 0,
+  "trail": [
+    "read the log of 'cargo test (linux)'",
+    "read the diff (3 file(s))",
+    "read the log of 'cargo test (linux, release)' (cut short by the run's tool budget)"
+  ],
+  "first_try": [
+    4,
+    4
+  ],
+  "usage": {
+    "input_tokens": 17512,
+    "output_tokens": 5082,
+    "requests": 4
+  }
+}
