@@ -48,6 +48,13 @@ jobs:
       - name: Test
         run: uv run pytest -q -rs
 
+      # The exception, and one request: the action edits only comments its own
+      # token wrote, so GitHub has to say who a workflow's token is.
+      - name: Check who the workflow token is
+        env:
+          CI_TRIAGE_RUNNER_TOKEN: ${{ github.token }}
+        run: uv run pytest -q -rs tests/test_github.py -k workflows_own_token
+
   # The infrastructure is checked on every change, without credentials: format,
   # provider schemas and references. `plan` needs a project and comes later.
   terraform:

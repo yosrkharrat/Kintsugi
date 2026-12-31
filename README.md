@@ -804,9 +804,12 @@ arrives as a new `run_attempt`, and so as a new row.
 - **Optimistic concurrency (compare-and-set).** Every state change that two
   actors could race is a conditional update, as described above.
 - **Idempotent side effect.** The GitHub comment carries a hidden marker keyed
-  on the run. Posting means "find the comment with this marker and edit it, or
+  on the run. Posting means "find our comment with this marker and edit it, or
   create it". So retrying a post, or re-running the job, edits the one comment
-  rather than stacking another.
+  rather than stacking another. Ours means written by the account the token
+  belongs to: anyone can copy a marker into a comment of their own, and that one
+  is left alone. Switch the service to another account, and it starts a new
+  comment instead of editing the ones the old account left.
 - **Content-addressed cache.** A verdict is stored under a hash of everything
   the model was shown. Nothing needs invalidating: change an input and the key
   changes with it.
